@@ -21,6 +21,7 @@
 #import "VLWatchOverlay.h"
 #import "VLFileBrowser.h"
 #import "VLFloatingButton.h"
+#import "VLLayout.h"
 #import <MobileCoreServices/MobileCoreServices.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <AudioToolbox/AudioToolbox.h>

@@ -7,6 +7,7 @@
 
 #import "VLFileBrowser.h"
 #import "VLPanelSizeHelper.h"
+#import "VLLayout.h"
 #import "../Utils/VLLocalization.h"
 #import "../Utils/VLIconManager.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -51,12 +52,13 @@ static VLFileBrowserImpl *g_fileBrowserView = nil;
 }
 
 - (void)setupUI {
-    CGFloat sw = self.bounds.size.width;
-    CGFloat sh = self.bounds.size.height;
-    CGFloat w = MIN(sw * 0.92, 380);
-    CGFloat h = MIN(sh * 0.65, 440);
+    UIWindow *window = self.window ?: GetSafeWindow();
+    CGRect safeFrame = window ? VLSafeBoundsForView(window) : VLSafeBoundsForView(self);
+    CGFloat w = MIN(CGRectGetWidth(safeFrame) * 0.92, 380);
+    CGFloat h = MIN(CGRectGetHeight(safeFrame) * 0.65, 440);
 
-    _panelView = [[UIView alloc] initWithFrame:CGRectMake((sw - w) / 2, (sh - h) / 2, w, h)];
+    _panelView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
+    _panelView.center = VLCenterOfRect(safeFrame);
     _panelView.backgroundColor = [UIColor colorWithRed:0.06 green:0.06 blue:0.08 alpha:0.98];
     _panelView.layer.cornerRadius = 14;
     _panelView.layer.borderWidth = 1.5;
@@ -86,7 +88,7 @@ static VLFileBrowserImpl *g_fileBrowserView = nil;
     [_panelView addSubview:closeBtn];
 
     // 大中小缩放按钮
-    VLPanelAddSizeButtons(_panelView, CGRectMake(0, 0, sw, sh), w, h);
+    VLPanelAddSizeButtons(_panelView, self.bounds, w, h);
 
     // 路径标签
     _pathLabel = [[UILabel alloc] initWithFrame:CGRectMake(12, 34, w - 24, 18)];
@@ -114,6 +116,7 @@ static VLFileBrowserImpl *g_fileBrowserView = nil;
     // 文件列表
     CGFloat listTop = 92;
     _tableView = [[UITableView alloc] initWithFrame:CGRectMake(0, listTop, w, h - listTop) style:UITableViewStylePlain];
+    VLLockVerticalScrollView(_tableView);
     _tableView.backgroundColor = [UIColor clearColor];
     _tableView.delegate = self;
     _tableView.dataSource = self;
@@ -727,6 +730,8 @@ static VLFileBrowserImpl *g_fileBrowserView = nil;
     if (!g_fileBrowserView.superview) {
         [window addSubview:g_fileBrowserView];
     }
+    g_fileBrowserView.frame = window.bounds;
+    g_fileBrowserView.panelView.center = VLCenterOfRect(VLSafeBoundsForView(g_fileBrowserView));
     // 确保在最顶层
     [g_fileBrowserView.superview bringSubviewToFront:g_fileBrowserView];
     [g_fileBrowserView showWithAnimation];

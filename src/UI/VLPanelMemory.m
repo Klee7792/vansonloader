@@ -224,6 +224,7 @@ static void VLPanelCaptureTimeline(NSString *title, NSString *detail, VMemDataTy
     [self.pageMemory addSubview:self.memResultsCountLabel];
 
     self.memResultsTable = [[UITableView alloc] initWithFrame:CGRectMake(rightX + 2, resultTop + 24, rightW - 4, resultH - 56) style:UITableViewStylePlain];
+    VLLockVerticalScrollView(self.memResultsTable);
     self.memResultsTable.backgroundColor = [UIColor clearColor];
     self.memResultsTable.delegate = self;
     self.memResultsTable.dataSource = self;

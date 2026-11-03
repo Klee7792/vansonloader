@@ -10,7 +10,7 @@ mkdir -p "$OUT"
 
 echo "==> Building VansonLoader deb and dylib"
 rm -rf "$ROOT/packages"
-make -C "$ROOT" clean package FINALPACKAGE=1 DEBUG=0
+make -C "$ROOT" clean package FINALPACKAGE=1
 
 loader_deb="$(find "$ROOT/packages" -maxdepth 1 -type f -name 'com.vanson.loader*.deb' | sort | head -n 1)"
 if [ -n "$loader_deb" ]; then

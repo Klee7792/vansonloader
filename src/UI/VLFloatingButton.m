@@ -5,6 +5,7 @@
 
 #import "VLFloatingButton.h"
 #import "VLPanel.h"
+#import "VLLayout.h"
 #import "../Utils/VLIconManager.h"
 
 UIWindow *GetSafeWindow(void);
@@ -46,8 +47,7 @@ static UIWindow *VLFloatingSafeWindow(VLFloatingButton *button) {
 - (void)setupButton {
     UIWindow *window = VLFloatingSafeWindow(self);
     CGRect bounds = window ? window.bounds : [UIScreen mainScreen].bounds;
-    CGFloat screenWidth = bounds.size.width;
-    CGFloat screenHeight = bounds.size.height;
+    CGRect safeFrame = window ? VLSafeBoundsForView(window) : bounds;
 
     // 获取安全区域底部高度
     CGFloat safeBottom = 34; // 默认值（有Home指示条的设备）
@@ -58,8 +58,8 @@ static UIWindow *VLFloatingSafeWindow(VLFloatingButton *button) {
     }
 
     // 初始位置: 右下角
-    CGFloat initialY = screenHeight - safeBottom - 88;
-    CGFloat initialX = screenWidth - 50 - 5;
+    CGFloat initialY = MIN(CGRectGetMaxY(safeFrame) - 88, CGRectGetMaxY(bounds) - safeBottom - 88);
+    CGFloat initialX = CGRectGetMaxX(safeFrame) - 55;
     self.frame = CGRectMake(initialX, initialY, 50, 50);
     _lastPosition = self.center;
     _isDocked = NO;
@@ -134,6 +134,7 @@ static UIWindow *VLFloatingSafeWindow(VLFloatingButton *button) {
 
     CGRect bounds = window.bounds;
     if (CGRectIsEmpty(bounds)) return;
+    CGRect safeFrame = VLSafeBoundsForView(window);
 
     CGFloat safeTop = 70;
     CGFloat safeBottom = 34;
@@ -142,14 +143,15 @@ static UIWindow *VLFloatingSafeWindow(VLFloatingButton *button) {
         safeBottom = MAX(window.safeAreaInsets.bottom, 20);
     }
 
-    CGFloat maxX = bounds.size.width - 25;
-    CGFloat maxY = bounds.size.height - safeBottom - 25;
-    CGFloat clampedX = MAX(25, MIN(self.center.x, maxX));
-    CGFloat clampedY = MAX(safeTop + 25, MIN(self.center.y, maxY));
+    CGFloat minX = CGRectGetMinX(safeFrame) + 25;
+    CGFloat maxX = CGRectGetMaxX(safeFrame) - 25;
+    CGFloat maxY = MIN(CGRectGetMaxY(safeFrame) - 25, bounds.size.height - safeBottom - 25);
+    CGFloat clampedX = MAX(minX, MIN(self.center.x, maxX));
+    CGFloat clampedY = MAX(MAX(CGRectGetMinY(safeFrame) + 25, safeTop + 25), MIN(self.center.y, maxY));
 
     if (CGPointEqualToPoint(self.center, CGPointZero) || !CGRectContainsPoint(bounds, self.center)) {
-        clampedX = bounds.size.width - 30;
-        clampedY = bounds.size.height - safeBottom - 63;
+        clampedX = CGRectGetMaxX(safeFrame) - 30;
+        clampedY = MIN(CGRectGetMaxY(safeFrame) - 63, bounds.size.height - safeBottom - 63);
     }
 
     self.center = CGPointMake(clampedX, clampedY);
@@ -193,16 +195,15 @@ static UIWindow *VLFloatingSafeWindow(VLFloatingButton *button) {
     // 边界限制（避开灵动岛/刘海区域）
     UIWindow *window = VLFloatingSafeWindow(self);
     CGRect bounds = window ? window.bounds : [UIScreen mainScreen].bounds;
-    CGFloat screenWidth = bounds.size.width;
-    CGFloat screenHeight = bounds.size.height;
+    CGRect safeFrame = window ? VLSafeBoundsForView(window) : bounds;
     CGFloat safeTop = 70; // 默认安全顶部距离
     if (@available(iOS 11.0, *)) {
         if (window) {
             safeTop = MAX(window.safeAreaInsets.top + 15, 70);
         }
     }
-    newX = MAX(25, MIN(newX, screenWidth - 25));
-    newY = MAX(safeTop + 25, MIN(newY, screenHeight - 60));
+    newX = MAX(CGRectGetMinX(safeFrame) + 25, MIN(newX, CGRectGetMaxX(safeFrame) - 25));
+    newY = MAX(MAX(CGRectGetMinY(safeFrame) + 25, safeTop + 25), MIN(newY, CGRectGetMaxY(safeFrame) - 25));
 
     self.center = CGPointMake(newX, newY);
     [gesture setTranslation:CGPointZero inView:self.superview];
@@ -222,8 +223,7 @@ static UIWindow *VLFloatingSafeWindow(VLFloatingButton *button) {
 - (void)snapToEdge {
     UIWindow *window = VLFloatingSafeWindow(self);
     CGRect bounds = window ? window.bounds : [UIScreen mainScreen].bounds;
-    CGFloat screenWidth = bounds.size.width;
-    CGFloat screenHeight = bounds.size.height;
+    CGRect safeFrame = window ? VLSafeBoundsForView(window) : bounds;
 
     // 获取安全区域顶部高度（避开灵动岛/刘海）
     CGFloat safeTop = 70;
@@ -235,14 +235,15 @@ static UIWindow *VLFloatingSafeWindow(VLFloatingButton *button) {
 
     // 吸附到最近的边缘
     CGFloat targetX;
-    if (self.center.x < screenWidth / 2) {
-        targetX = 30; // 左边
+    if (self.center.x < CGRectGetMidX(safeFrame)) {
+        targetX = CGRectGetMinX(safeFrame) + 30;
     } else {
-        targetX = screenWidth - 30; // 右边
+        targetX = CGRectGetMaxX(safeFrame) - 30;
     }
 
     // Y 轴限制在安全区域（避开灵动岛）
-    CGFloat targetY = MAX(safeTop + 25, MIN(self.center.y, screenHeight - 80));
+    CGFloat targetY = MAX(MAX(CGRectGetMinY(safeFrame) + 25, safeTop + 25),
+                          MIN(self.center.y, CGRectGetMaxY(safeFrame) - 25));
 
     [UIView animateWithDuration:0.3 delay:0 usingSpringWithDamping:0.7 initialSpringVelocity:0.5 options:0 animations:^{
         self.center = CGPointMake(targetX, targetY);
@@ -270,19 +271,19 @@ static UIWindow *VLFloatingSafeWindow(VLFloatingButton *button) {
 
     UIWindow *window = VLFloatingSafeWindow(self);
     CGRect bounds = window ? window.bounds : [UIScreen mainScreen].bounds;
-    CGFloat screenWidth = bounds.size.width;
+    CGRect safeFrame = window ? VLSafeBoundsForView(window) : bounds;
 
-    // 吸附到边缘 (露出约1/3)
+    // 吸附到内容安全边缘，按钮始终完整可见
     CGFloat targetX;
-    if (self.center.x < screenWidth / 2) {
-        targetX = 8; // 左边露出一点
+    if (self.center.x < CGRectGetMidX(safeFrame)) {
+        targetX = CGRectGetMinX(safeFrame) + 25;
     } else {
-        targetX = screenWidth - 8; // 右边露出一点
+        targetX = CGRectGetMaxX(safeFrame) - 25;
     }
 
     [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:0.8 initialSpringVelocity:0.3 options:0 animations:^{
         self.center = CGPointMake(targetX, self.center.y);
-        self.alpha = 0.4; // 半透明
+        self.alpha = 0.62;
         self.layer.shadowOpacity = 0.3;
     } completion:nil];
 }

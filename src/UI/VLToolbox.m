@@ -5,6 +5,7 @@
 
 #import "VLToolbox.h"
 #import "VLPanelSizeHelper.h"
+#import "VLLayout.h"
 #import "VLMemorySearch.h"
 #import "VLPanel.h"
 #import "VLDockBadge.h"
@@ -27,6 +28,15 @@ extern NSMutableArray<VScriptItem *> *g_scriptItems;
 
 UIWindow *GetSafeWindow(void);
 void showToast(NSString *msg);
+
+static CGRect VLToolboxSafeFrame(UIView *view) {
+    CGRect safeFrame = VLSafeBoundsForView(view);
+    UIWindow *window = view.window ?: GetSafeWindow();
+    if (window && UIEdgeInsetsEqualToEdgeInsets(VLSafeAreaInsetsForView(view), UIEdgeInsetsZero)) {
+        safeFrame = UIEdgeInsetsInsetRect(view.bounds, window.safeAreaInsets);
+    }
+    return CGRectIsEmpty(safeFrame) ? view.bounds : safeFrame;
+}
 
 // 触摸穿透模式（在 VLTools.m 中定义）
 extern BOOL g_touchPassthroughMode;
@@ -162,23 +172,13 @@ extern BOOL g_touchPassthroughMode;
     
     CGPoint newCenter = CGPointMake(_contentStartCenter.x + dx, _contentStartCenter.y + dy);
     
+    CGRect safeFrame = VLToolboxSafeFrame(self);
     CGFloat halfW = self.contentView.frame.size.width / 2;
     CGFloat halfH = self.contentView.frame.size.height / 2;
-    CGFloat safeTop = 70; // 避开灵动岛
-    if (@available(iOS 11.0, *)) {
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-        UIWindow *window = [UIApplication sharedApplication].keyWindow;
-#pragma clang diagnostic pop
-        if (window) {
-            safeTop = MAX(window.safeAreaInsets.top + 15, 70);
-        }
-    }
-    
-    CGFloat minX = halfW - 50;
-    CGFloat maxX = self.bounds.size.width - halfW + 50;
-    CGFloat minY = safeTop + halfH;
-    CGFloat maxY = self.bounds.size.height - halfH + 30;
+    CGFloat minX = CGRectGetMinX(safeFrame) + halfW;
+    CGFloat maxX = CGRectGetMaxX(safeFrame) - halfW;
+    CGFloat minY = CGRectGetMinY(safeFrame) + halfH;
+    CGFloat maxY = CGRectGetMaxY(safeFrame) - halfH;
     
     newCenter.x = MAX(minX, MIN(maxX, newCenter.x));
     newCenter.y = MAX(minY, MIN(maxY, newCenter.y));
@@ -367,7 +367,9 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
 }
 
 - (void)loadView {
-    VLToolboxContainerView *container = [[VLToolboxContainerView alloc] initWithFrame:[UIScreen mainScreen].bounds];
+    UIWindow *window = GetSafeWindow();
+    CGRect frame = window ? window.bounds : [UIScreen mainScreen].bounds;
+    VLToolboxContainerView *container = [[VLToolboxContainerView alloc] initWithFrame:frame];
     self.view = container;
 }
 
@@ -389,13 +391,13 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
 }
 
 - (void)setupUI {
-    CGFloat sw = self.view.bounds.size.width;
-    CGFloat sh = self.view.bounds.size.height;
+    CGRect safeFrame = VLToolboxSafeFrame(self.view);
     CGFloat w = 370;  // 固定宽度
     CGFloat h = 370;  // 最大高度，实际高度会根据内容自适应
     
     // 主面板 - 赛博朋克 cyan 风格
-    _panelView = [[UIView alloc] initWithFrame:CGRectMake((sw - w) / 2, (sh - h) / 2, w, h)];
+    _panelView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
+    _panelView.center = VLCenterOfRect(safeFrame);
     _panelView.backgroundColor = [UIColor colorWithRed:0.06 green:0.06 blue:0.08 alpha:0.96];
     _panelView.layer.cornerRadius = 14;
     _panelView.layer.borderWidth = 1.5;
@@ -449,6 +451,7 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
     _tableView.rowHeight = UITableViewAutomaticDimension;
     _tableView.estimatedRowHeight = 60;
     _tableView.scrollEnabled = NO; // 禁用滚动，使用分页
+    VLLockVerticalScrollView(_tableView);
     _tableView.dragInteractionEnabled = YES;
     _tableView.dragDelegate = self;
     _tableView.dropDelegate = self;
@@ -626,10 +629,9 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
 }
 
 - (void)updatePanelHeight {
-    CGFloat sw = self.view.bounds.size.width;
-    CGFloat sh = self.view.bounds.size.height;
+    CGRect safeFrame = VLToolboxSafeFrame(self.view);
     CGFloat w = 370;  // 固定宽度
-    CGFloat maxH = 370;  // 最大高度
+    CGFloat maxH = MIN(370, CGRectGetHeight(safeFrame) - 24);
     
     // 固定区域高度: 标题区: 38, Tab: 36, 分页: 36, 按钮: 50, 边距: 20
     CGFloat fixedH = 38 + 36 + 36 + 50 + 20;
@@ -670,11 +672,13 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
     CGFloat h = fixedH + contentH;
     
     // 限制高度范围
-    CGFloat minH = 220;
+    CGFloat minH = MIN(220, maxH);
     h = MAX(minH, MIN(maxH, h));
     
     // 居中显示
-    CGRect newFrame = CGRectMake((sw - w) / 2, (sh - h) / 2, w, h);
+    CGRect newFrame = CGRectMake(0, 0, w, h);
+    newFrame.origin.x = CGRectGetMidX(safeFrame) - w / 2;
+    newFrame.origin.y = CGRectGetMidY(safeFrame) - h / 2;
     
     [UIView animateWithDuration:0.25 animations:^{
         self->_panelView.frame = newFrame;
@@ -802,9 +806,7 @@ static void VLToolbox_RegisterGlobalNotifications(void) {
         self.view.hidden = YES;
         self->_panelView.transform = CGAffineTransformIdentity;
         // 重置位置
-        CGFloat sw = self.view.bounds.size.width;
-        CGFloat sh = self.view.bounds.size.height;
-        self->_panelView.center = CGPointMake(sw / 2, sh / 2);
+        self->_panelView.center = VLCenterOfRect(VLToolboxSafeFrame(self.view));
         // 通知开关同步
         [[NSNotificationCenter defaultCenter] postNotificationName:@"VLWindowDidCloseNotification"
                                                             object:nil

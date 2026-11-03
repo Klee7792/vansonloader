@@ -10,6 +10,7 @@
 #import "VLWatchOverlay.h"
 #import "VLToolbox.h"
 #import "VLDockBadge.h"
+#import "VLLayout.h"
 #import "../Engine/VLMemEngine.h"
 #import "../Engine/VLDebugEngine.h"
 #import "../Utils/VLLocalization.h"
@@ -169,10 +170,11 @@ static NSInteger VLMemResultsNearbySelectionForCurrentType(void) {
     
     CGFloat halfW = _contentView.frame.size.width / 2;
     CGFloat halfH = _contentView.frame.size.height / 2;
-    CGFloat safeTop = [VLDockBadge safeTopMargin];
-    
-    newCenter.x = MAX(halfW - 50, MIN(self.bounds.size.width - halfW + 50, newCenter.x));
-    newCenter.y = MAX(safeTop + halfH, MIN(self.bounds.size.height - halfH + 30, newCenter.y));
+    CGRect safeFrame = VLSafeBoundsForView(self);
+    newCenter.x = MAX(CGRectGetMinX(safeFrame) + halfW,
+                      MIN(CGRectGetMaxX(safeFrame) - halfW, newCenter.x));
+    newCenter.y = MAX(CGRectGetMinY(safeFrame) + halfH,
+                      MIN(CGRectGetMaxY(safeFrame) - halfH, newCenter.y));
     _contentView.center = newCenter;
 }
 
@@ -273,6 +275,7 @@ static VLMemResultsImpl *g_memResults = nil;
     if (!_containerView.superview) {
         [window addSubview:_containerView];
     }
+    _panelView.center = VLCenterOfRect(VLSafeBoundsForView(_containerView));
     [window bringSubviewToFront:_containerView];
     
     [self loadResults];
@@ -316,9 +319,7 @@ static VLMemResultsImpl *g_memResults = nil;
     } completion:^(BOOL finished) {
         self->_containerView.hidden = YES;
         self->_panelView.transform = CGAffineTransformIdentity;
-        CGFloat sw = self->_containerView.bounds.size.width;
-        CGFloat sh = self->_containerView.bounds.size.height;
-        self->_panelView.center = CGPointMake(sw / 2, sh / 2);
+        self->_panelView.center = VLCenterOfRect(VLSafeBoundsForView(self->_containerView));
         // 通知开关同步
         [[NSNotificationCenter defaultCenter] postNotificationName:@"VLWindowDidCloseNotification"
                                                             object:nil
@@ -331,16 +332,17 @@ static VLMemResultsImpl *g_memResults = nil;
 }
 
 - (void)setupUI {
-    CGRect screenBounds = [UIScreen mainScreen].bounds;
+    UIWindow *window = GetSafeWindow();
+    CGRect screenBounds = window ? window.bounds : [UIScreen mainScreen].bounds;
+    CGRect safeFrame = window ? VLSafeBoundsForView(window) : screenBounds;
     _containerView = [[VLMemResultsContainerView alloc] initWithFrame:screenBounds];
     _containerView.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.4];
     
-    CGFloat sw = screenBounds.size.width;
-    CGFloat sh = screenBounds.size.height;
-    CGFloat w = MIN(sw * 0.88, 340);
-    CGFloat h = MIN(sh * 0.55, 400);
+    CGFloat w = MIN(CGRectGetWidth(safeFrame) * 0.88, 340);
+    CGFloat h = MIN(CGRectGetHeight(safeFrame) * 0.55, 400);
     
-    _panelView = [[UIView alloc] initWithFrame:CGRectMake((sw - w) / 2, (sh - h) / 2, w, h)];
+    _panelView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
+    _panelView.center = VLCenterOfRect(safeFrame);
     _panelView.backgroundColor = [UIColor colorWithRed:0.06 green:0.06 blue:0.08 alpha:0.96];
     _panelView.layer.cornerRadius = 14;
     _panelView.layer.borderWidth = 1.5;
@@ -391,6 +393,7 @@ static VLMemResultsImpl *g_memResults = nil;
     CGFloat listTop = 38;
     CGFloat listH = h - listTop - 50; // 留出底部刷新按钮空间
     _tableView = [[UITableView alloc] initWithFrame:CGRectMake(6, listTop, w - 12, listH) style:UITableViewStylePlain];
+    VLLockVerticalScrollView(_tableView);
     _tableView.backgroundColor = [UIColor clearColor];
     _tableView.delegate = self;
     _tableView.dataSource = self;

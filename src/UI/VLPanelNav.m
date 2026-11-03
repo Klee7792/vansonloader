@@ -5,6 +5,19 @@
 
 #import "VLPanel+Internal.h"
 
+static CGRect VLPanelSafeFrame(VPanelImpl *panel) {
+    [panel layoutIfNeeded];
+    return VLSafeBoundsForView(panel);
+}
+
+static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
+    CGFloat safeW = CGRectGetWidth(safeFrame);
+    CGFloat safeH = CGRectGetHeight(safeFrame);
+    CGFloat longSide = MAX(safeW, safeH);
+    CGFloat shortSide = MIN(safeW, safeH);
+    return CGSizeMake(MIN(longSide * 0.94, 560), shortSide * 0.85);
+}
+
 @implementation VPanelImpl (Nav)
 
 #pragma mark - NavBar
@@ -98,7 +111,7 @@
     CGFloat tabAreaW = rx - x - 4;
     UIScrollView *tabScroll = [[UIScrollView alloc] initWithFrame:CGRectMake(x, 0, tabAreaW, navH)];
     tabScroll.showsHorizontalScrollIndicator = NO;
-    tabScroll.bounces = YES;
+    tabScroll.bounces = NO;
     tabScroll.clipsToBounds = YES;
     [self.navBar addSubview:tabScroll];
 
@@ -291,10 +304,15 @@
     CGFloat dy = point.y - self.dragStartPoint.y;
     CGPoint newCenter = CGPointMake(self.bgStartCenter.x + dx, self.bgStartCenter.y + dy);
 
+    CGRect safeFrame = VLPanelSafeFrame(self);
     CGFloat halfW = self.bgView.frame.size.width / 2;
     CGFloat halfH = self.bgView.frame.size.height / 2;
-    newCenter.x = MAX(halfW - 50, MIN(self.bounds.size.width - halfW + 50, newCenter.x));
-    newCenter.y = MAX(halfH - 30, MIN(self.bounds.size.height - halfH + 30, newCenter.y));
+    CGFloat minX = CGRectGetMinX(safeFrame) + halfW;
+    CGFloat maxX = CGRectGetMaxX(safeFrame) - halfW;
+    CGFloat minY = CGRectGetMinY(safeFrame) + halfH;
+    CGFloat maxY = CGRectGetMaxY(safeFrame) - halfH;
+    newCenter.x = (minX <= maxX) ? MAX(minX, MIN(maxX, newCenter.x)) : CGRectGetMidX(safeFrame);
+    newCenter.y = (minY <= maxY) ? MAX(minY, MIN(maxY, newCenter.y)) : CGRectGetMidY(safeFrame);
 
     self.bgView.center = newCenter;
 }
@@ -319,18 +337,17 @@
 #pragma mark - Show/Hide
 
 - (void)showWithAnimation {
-    CGFloat sw = [UIScreen mainScreen].bounds.size.width;
-    CGFloat sh = [UIScreen mainScreen].bounds.size.height;
-    self.frame = CGRectMake(0, 0, sw, sh);
+    if (self.superview) self.frame = self.superview.bounds;
     self.dimView.frame = self.bounds;
+    CGRect safeFrame = VLPanelSafeFrame(self);
+    CGFloat safeW = CGRectGetWidth(safeFrame);
+    CGFloat safeH = CGRectGetHeight(safeFrame);
+    CGSize panelSize = VLPanelSizeForSafeFrame(safeFrame);
+    CGFloat newW = panelSize.width;
+    CGFloat newH = panelSize.height;
 
-    CGFloat longSide = MAX(sw, sh);
-    CGFloat shortSide = MIN(sw, sh);
-    CGFloat newW = MIN(longSide * 0.94, 560);
-    CGFloat newH = shortSide * 0.85;
-
-    if (sw < sh) {
-        self.portraitBaseScale = (sw * 0.94) / newW;
+    if (safeW < safeH) {
+        self.portraitBaseScale = (safeW * 0.94) / newW;
         if (self.portraitBaseScale > 1.0) self.portraitBaseScale = 1.0;
     } else {
         self.portraitBaseScale = 1.0;
@@ -340,7 +357,8 @@
     CGFloat oldW = self.bgView.frame.size.width;
     CGFloat oldH = self.bgView.frame.size.height;
     if (fabs(newW - oldW) > 1 || fabs(newH - oldH) > 1) {
-        self.bgView.frame = CGRectMake((sw - newW) / 2, (sh - newH) / 2, newW, newH);
+        self.bgView.frame = CGRectMake(0, 0, newW, newH);
+        self.bgView.center = VLCenterOfRect(safeFrame);
         [self resetFusionViews];
         for (UIView *v in self.bgView.subviews) [v removeFromSuperview];
         [self setupNavBar:newW];
@@ -348,6 +366,7 @@
         self.panelBody = [[UIScrollView alloc] initWithFrame:CGRectMake(0, bodyTop, newW, newH - bodyTop)];
         self.panelBody.showsVerticalScrollIndicator = NO;
         self.panelBody.bounces = YES;
+        VLLockVerticalScrollView(self.panelBody);
         [self.bgView addSubview:self.panelBody];
         [self setupMemoryPage:newW];
         [self setupToolboxPage:newW];
@@ -355,7 +374,7 @@
         [self setupAboutPage:newW];
         [self switchToTab:self.currentTab animated:NO];
     } else {
-        self.bgView.center = CGPointMake(sw / 2, sh / 2);
+        self.bgView.center = VLCenterOfRect(safeFrame);
     }
 
     self.hidden = NO;
@@ -382,9 +401,7 @@
         self.dimView.alpha = 0;
     } completion:^(BOOL finished) {
         self.hidden = YES;
-        CGFloat sw = [UIScreen mainScreen].bounds.size.width;
-        CGFloat sh = [UIScreen mainScreen].bounds.size.height;
-        self.bgView.center = CGPointMake(sw / 2, sh / 2);
+        self.bgView.center = VLCenterOfRect(VLPanelSafeFrame(self));
     }];
 }
 
@@ -397,29 +414,34 @@
 - (void)onOrientationChanged {
     if (self.hidden) return;
 
-    CGFloat sw = [UIScreen mainScreen].bounds.size.width;
-    CGFloat sh = [UIScreen mainScreen].bounds.size.height;
-    CGFloat longSide = MAX(sw, sh);
-    CGFloat shortSide = MIN(sw, sh);
-    CGFloat newW = MIN(longSide * 0.94, 560);
-    CGFloat newH = shortSide * 0.85;
+    if (self.superview) self.frame = self.superview.bounds;
+    self.dimView.frame = self.bounds;
+    CGRect safeFrame = VLPanelSafeFrame(self);
+    CGFloat safeW = CGRectGetWidth(safeFrame);
+    CGFloat safeH = CGRectGetHeight(safeFrame);
+    CGSize panelSize = VLPanelSizeForSafeFrame(safeFrame);
+    CGFloat newW = panelSize.width;
+    CGFloat newH = panelSize.height;
 
-    if (sw < sh) {
-        self.portraitBaseScale = (sw * 0.94) / newW;
+    if (safeW < safeH) {
+        self.portraitBaseScale = (safeW * 0.94) / newW;
         if (self.portraitBaseScale > 1.0) self.portraitBaseScale = 1.0;
     } else {
         self.portraitBaseScale = 1.0;
     }
 
+    self.bgView.transform = CGAffineTransformIdentity;
     CGFloat oldW = self.bgView.frame.size.width;
     CGFloat oldH = self.bgView.frame.size.height;
-    if (fabs(newW - oldW) < 1 && fabs(newH - oldH) < 1) return;
+    BOOL needsRebuild = fabs(newW - oldW) >= 1 || fabs(newH - oldH) >= 1;
+    if (!needsRebuild) {
+        self.bgView.center = VLCenterOfRect(safeFrame);
+        [self applySize];
+        return;
+    }
 
-    self.frame = [UIScreen mainScreen].bounds;
-    self.dimView.frame = self.bounds;
-
-    self.bgView.transform = CGAffineTransformIdentity;
-    self.bgView.frame = CGRectMake((sw - newW) / 2, (sh - newH) / 2, newW, newH);
+    self.bgView.frame = CGRectMake(0, 0, newW, newH);
+    self.bgView.center = VLCenterOfRect(safeFrame);
 
     [self resetFusionViews];
     for (UIView *v in self.bgView.subviews) [v removeFromSuperview];
@@ -430,6 +452,7 @@
     self.panelBody = [[UIScrollView alloc] initWithFrame:CGRectMake(0, bodyTop, newW, newH - bodyTop)];
     self.panelBody.showsVerticalScrollIndicator = NO;
     self.panelBody.bounces = YES;
+    VLLockVerticalScrollView(self.panelBody);
     [self.bgView addSubview:self.panelBody];
 
     [self setupMemoryPage:newW];

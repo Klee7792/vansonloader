@@ -6,6 +6,7 @@
 #import "VLTools.h"
 #import "VLMemorySearch.h"
 #import "VLFileBrowser.h"
+#import "VLLayout.h"
 #import "../Utils/VLLocalization.h"
 #import <mach-o/dyld.h>
 
@@ -563,7 +564,11 @@ static NSString *const kLangKey = @"Vanson_Language_Setting";
 - (void)handlePan:(UIPanGestureRecognizer *)p {
   UIView *sv = self.superview;
   CGPoint trans = [p translationInView:sv];
-  self.center = CGPointMake(self.center.x + trans.x, self.center.y + trans.y);
+  CGPoint center = CGPointMake(self.center.x + trans.x, self.center.y + trans.y);
+  CGRect safeFrame = VLSafeBoundsForView(sv);
+  center.x = MAX(CGRectGetMinX(safeFrame) + 18, MIN(CGRectGetMaxX(safeFrame) - 18, center.x));
+  center.y = MAX(CGRectGetMinY(safeFrame) + 18, MIN(CGRectGetMaxY(safeFrame) - 18, center.y));
+  self.center = center;
   [p setTranslation:CGPointZero inView:sv];
 
   if (p.state == UIGestureRecognizerStateBegan) {

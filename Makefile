@@ -1,5 +1,5 @@
 TARGET := iphone:clang:latest:14.0
-ARCHS = arm64
+ARCHS = arm64 arm64e
 
 include $(THEOS)/makefiles/common.mk
 
@@ -68,8 +68,8 @@ VansonLoader_FILES = \
 	src/Utils/Lang/VLLang_AR.cpp
 
 VansonLoader_FRAMEWORKS = UIKit Foundation MobileCoreServices UniformTypeIdentifiers AVFoundation Security JavaScriptCore
-VansonLoader_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR) -DVERSION_STRING=@\"$(VANSONLOADER_VERSION)\"
-VansonLoader_CXXFLAGS = -std=c++17 -fvisibility=hidden -fvisibility-inlines-hidden
-VansonLoader_CCFLAGS = -std=c++17
+VansonLoader_CFLAGS = -fobjc-arc -I$(THEOS_PROJECT_DIR) -DVERSION_STRING=@\"$(VANSONLOADER_VERSION)\" -Wno-error=\#warnings
+VansonLoader_CXXFLAGS = -std=c++17 -fvisibility=hidden -fvisibility-inlines-hidden -Wno-error=\#warnings
+VansonLoader_CCFLAGS = -std=c++17 -Wno-error=\#warnings
 
 include $(THEOS_MAKE_PATH)/tweak.mk

@@ -118,15 +118,16 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
 #pragma mark - Panel Setup
 
 - (void)setupPanel {
-    CGFloat sw = [UIScreen mainScreen].bounds.size.width;
-    CGFloat sh = [UIScreen mainScreen].bounds.size.height;
-    CGFloat longSide = MAX(sw, sh);
-    CGFloat shortSide = MIN(sw, sh);
+    CGRect safeFrame = VLSafeBoundsForView(self);
+    CGFloat safeW = CGRectGetWidth(safeFrame);
+    CGFloat safeH = CGRectGetHeight(safeFrame);
+    CGFloat longSide = MAX(safeW, safeH);
+    CGFloat shortSide = MIN(safeW, safeH);
     CGFloat w = MIN(longSide * 0.94, 560);
     CGFloat maxH = shortSide * 0.85;
 
-    if (sw < sh) {
-        _portraitBaseScale = (sw * 0.94) / w;
+    if (safeW < safeH) {
+        _portraitBaseScale = (safeW * 0.94) / w;
         if (_portraitBaseScale > 1.0) _portraitBaseScale = 1.0;
     } else {
         _portraitBaseScale = 1.0;
@@ -139,7 +140,8 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
     [_dimView addGestureRecognizer:dimTap];
     [self addSubview:_dimView];
 
-    _bgView = [[UIView alloc] initWithFrame:CGRectMake((sw - w) / 2, (sh - maxH) / 2, w, maxH)];
+    _bgView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, maxH)];
+    _bgView.center = VLCenterOfRect(safeFrame);
     _bgView.backgroundColor = VLPanelBackgroundColor();
     _bgView.layer.cornerRadius = 18;
     _bgView.layer.borderWidth = 1.5;
@@ -156,8 +158,8 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
     CGFloat bodyTop = 44;
     _panelBody = [[UIScrollView alloc] initWithFrame:CGRectMake(0, bodyTop, w, maxH - bodyTop)];
     _panelBody.showsVerticalScrollIndicator = NO;
-    _panelBody.showsHorizontalScrollIndicator = NO;
     _panelBody.bounces = YES;
+    VLLockVerticalScrollView(_panelBody);
     [_bgView addSubview:_panelBody];
 
     [self setupMemoryPage:w];
@@ -177,6 +179,7 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
 
     _toolsScroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, w, bodyH)];
     _toolsScroll.showsVerticalScrollIndicator = NO;
+    VLLockVerticalScrollView(_toolsScroll);
     [_pageTools addSubview:_toolsScroll];
 
     [self buildToolsContent:w];
@@ -393,6 +396,7 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
 
     _aboutScroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, w, bodyH)];
     _aboutScroll.showsVerticalScrollIndicator = NO;
+    VLLockVerticalScrollView(_aboutScroll);
     [_pageAbout addSubview:_aboutScroll];
 
     [self buildAboutContent:w];

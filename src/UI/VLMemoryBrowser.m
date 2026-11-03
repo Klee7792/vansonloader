@@ -8,6 +8,7 @@
 #import "VLStringEditorViewController.h"
 #import "VLPanelSizeHelper.h"
 #import "VLDockBadge.h"
+#import "VLLayout.h"
 #import "../Engine/VLMemEngine.h"
 #import "../Utils/VLLocalization.h"
 #import "../Utils/VLIconManager.h"
@@ -197,10 +198,11 @@ static NSAttributedString *VLBrowserAddressText(uint64_t address, uint64_t targe
     
     CGFloat halfW = _contentView.frame.size.width / 2;
     CGFloat halfH = _contentView.frame.size.height / 2;
-    CGFloat safeTop = [VLDockBadge safeTopMargin];
-    
-    newCenter.x = MAX(halfW - 50, MIN(self.bounds.size.width - halfW + 50, newCenter.x));
-    newCenter.y = MAX(safeTop + halfH, MIN(self.bounds.size.height - halfH + 30, newCenter.y));
+    CGRect safeFrame = VLSafeBoundsForView(self);
+    newCenter.x = MAX(CGRectGetMinX(safeFrame) + halfW,
+                      MIN(CGRectGetMaxX(safeFrame) - halfW, newCenter.x));
+    newCenter.y = MAX(CGRectGetMinY(safeFrame) + halfH,
+                      MIN(CGRectGetMaxY(safeFrame) - halfH, newCenter.y));
     _contentView.center = newCenter;
 }
 
@@ -302,6 +304,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
     if (!_containerView.superview) {
         [window addSubview:_containerView];
     }
+    _panelView.center = VLCenterOfRect(VLSafeBoundsForView(_containerView));
     [window bringSubviewToFront:_containerView];
     
     // 重新加载数据
@@ -358,9 +361,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
     } completion:^(BOOL finished) {
         self->_containerView.hidden = YES;
         // 重置位置
-        CGFloat sw = self->_containerView.bounds.size.width;
-        CGFloat sh = self->_containerView.bounds.size.height;
-        self->_panelView.center = CGPointMake(sw / 2, sh / 2);
+        self->_panelView.center = VLCenterOfRect(VLSafeBoundsForView(self->_containerView));
         // 通知开关同步
         [[NSNotificationCenter defaultCenter] postNotificationName:@"VLWindowDidCloseNotification"
                                                             object:nil
@@ -373,7 +374,9 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
 }
 
 - (void)setupUI {
-    CGRect screenBounds = [UIScreen mainScreen].bounds;
+    UIWindow *window = GetSafeWindow();
+    CGRect screenBounds = window ? window.bounds : [UIScreen mainScreen].bounds;
+    CGRect safeFrame = window ? VLSafeBoundsForView(window) : screenBounds;
     _containerView = [[VLMemBrowserContainerView alloc] initWithFrame:screenBounds];
     _containerView.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.5];
     __weak typeof(self) weakSelf = self;
@@ -385,12 +388,11 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
         [weakSelf refreshVisibleDataSilently];
     };
     
-    CGFloat sw = screenBounds.size.width;
-    CGFloat sh = screenBounds.size.height;
-    CGFloat w = MIN(sw * 0.95, 400);
-    CGFloat h = MIN(sh * 0.85, 600);
+    CGFloat w = MIN(CGRectGetWidth(safeFrame) * 0.95, 400);
+    CGFloat h = MIN(CGRectGetHeight(safeFrame) * 0.85, 600);
     
-    _panelView = [[UIView alloc] initWithFrame:CGRectMake((sw - w) / 2, (sh - h) / 2, w, h)];
+    _panelView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
+    _panelView.center = VLCenterOfRect(safeFrame);
     _panelView.backgroundColor = [UIColor colorWithRed:0.06 green:0.06 blue:0.08 alpha:0.98];
     _panelView.layer.cornerRadius = 16;
     _panelView.layer.borderWidth = 1.5;
@@ -464,6 +466,7 @@ static VLMemoryBrowserImpl *g_memBrowser = nil;
     // 内存列表 (移除底部导航按钮，改为自动加载)
     CGFloat tableH = h - y - 12;
     _tableView = [[UITableView alloc] initWithFrame:CGRectMake(8, y, w - 16, tableH) style:UITableViewStylePlain];
+    VLLockVerticalScrollView(_tableView);
     _tableView.backgroundColor = [UIColor clearColor];
     _tableView.delegate = self;
     _tableView.dataSource = self;
@@ -1425,6 +1428,7 @@ static VLHexEditorImpl *g_hexEditor = nil;
     if (!_containerView.superview) {
         [window addSubview:_containerView];
     }
+    _panelView.center = VLCenterOfRect(VLSafeBoundsForView(_containerView));
     [window bringSubviewToFront:_containerView];
     
     [self loadHex];
@@ -1439,9 +1443,7 @@ static VLHexEditorImpl *g_hexEditor = nil;
         self->_containerView.alpha = 0;
     } completion:^(BOOL finished) {
         self->_containerView.hidden = YES;
-        CGFloat sw = self->_containerView.bounds.size.width;
-        CGFloat sh = self->_containerView.bounds.size.height;
-        self->_panelView.center = CGPointMake(sw / 2, sh / 2);
+        self->_panelView.center = VLCenterOfRect(VLSafeBoundsForView(self->_containerView));
     }];
 }
 
@@ -1450,7 +1452,9 @@ static VLHexEditorImpl *g_hexEditor = nil;
 }
 
 - (void)setupUI {
-    CGRect screenBounds = [UIScreen mainScreen].bounds;
+    UIWindow *window = GetSafeWindow();
+    CGRect screenBounds = window ? window.bounds : [UIScreen mainScreen].bounds;
+    CGRect safeFrame = window ? VLSafeBoundsForView(window) : screenBounds;
     _containerView = [[VLMemBrowserContainerView alloc] initWithFrame:screenBounds];
     _containerView.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.5];
     _containerView.dockBadge.iconImage = IC(@"memory_browser");
@@ -1458,12 +1462,11 @@ static VLHexEditorImpl *g_hexEditor = nil;
         _containerView.dockBadge.icon = @"📝";
     }
     
-    CGFloat sw = screenBounds.size.width;
-    CGFloat sh = screenBounds.size.height;
-    CGFloat w = MIN(sw * 0.95, 400);
-    CGFloat h = MIN(sh * 0.85, 600);
+    CGFloat w = MIN(CGRectGetWidth(safeFrame) * 0.95, 400);
+    CGFloat h = MIN(CGRectGetHeight(safeFrame) * 0.85, 600);
     
-    _panelView = [[UIView alloc] initWithFrame:CGRectMake((sw - w) / 2, (sh - h) / 2, w, h)];
+    _panelView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
+    _panelView.center = VLCenterOfRect(safeFrame);
     _panelView.backgroundColor = [UIColor colorWithRed:0.06 green:0.06 blue:0.08 alpha:0.98];
     _panelView.layer.cornerRadius = 16;
     _panelView.layer.borderWidth = 1.5;

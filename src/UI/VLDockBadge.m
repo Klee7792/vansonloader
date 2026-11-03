@@ -4,6 +4,11 @@
  */
 
 #import "VLDockBadge.h"
+#import "VLLayout.h"
+
+static CGRect VLDockSafeFrame(UIView *view) {
+    return view ? VLSafeBoundsForView(view) : CGRectZero;
+}
 
 @interface VLDockBadge ()
 @property (nonatomic, strong) UILabel *iconLabel;
@@ -206,12 +211,13 @@ static NSLock *g_slotLock = nil;
         CGPoint newCenter = CGPointMake(_badgeStartCenter.x + dx, _badgeStartCenter.y + dy);
         
         // 边界限制（避开灵动岛）
-        CGFloat sw = self.superview.bounds.size.width;
-        CGFloat sh = self.superview.bounds.size.height;
+        CGRect safeFrame = VLDockSafeFrame(self.superview);
         CGFloat safeTop = [VLDockBadge safeTopMargin];
         
-        newCenter.x = MAX(22, MIN(sw - 22, newCenter.x));
-        newCenter.y = MAX(safeTop + 22, MIN(sh - 60, newCenter.y));
+        newCenter.x = MAX(CGRectGetMinX(safeFrame) + 22,
+                          MIN(CGRectGetMaxX(safeFrame) - 22, newCenter.x));
+        newCenter.y = MAX(MAX(CGRectGetMinY(safeFrame) + 22, safeTop + 22),
+                          MIN(CGRectGetMaxY(safeFrame) - 22, newCenter.y));
         
         self.center = newCenter;
     }
@@ -226,20 +232,20 @@ static NSLock *g_slotLock = nil;
 - (void)snapToEdge {
     if (!self.superview) return;
     
-    CGFloat sw = self.superview.bounds.size.width;
-    CGFloat sh = self.superview.bounds.size.height;
+    CGRect safeFrame = VLDockSafeFrame(self.superview);
     CGFloat safeTop = [VLDockBadge safeTopMargin];
     
     // 吸附到最近的边缘
     CGFloat targetX;
-    if (self.center.x < sw / 2) {
-        targetX = 22; // 左边
+    if (self.center.x < CGRectGetMidX(safeFrame)) {
+        targetX = CGRectGetMinX(safeFrame) + 22;
     } else {
-        targetX = sw - 22; // 右边
+        targetX = CGRectGetMaxX(safeFrame) - 22;
     }
     
     // Y 轴限制在安全区域
-    CGFloat targetY = MAX(safeTop + 22, MIN(self.center.y, sh - 60));
+    CGFloat targetY = MAX(MAX(CGRectGetMinY(safeFrame) + 22, safeTop + 22),
+                          MIN(self.center.y, CGRectGetMaxY(safeFrame) - 22));
     
     [UIView animateWithDuration:0.3 delay:0 usingSpringWithDamping:0.7 initialSpringVelocity:0.5 options:0 animations:^{
         self.center = CGPointMake(targetX, targetY);
@@ -280,14 +286,17 @@ static NSLock *g_slotLock = nil;
     if (_isDockedToEdge || !self.superview) return;
     _isDockedToEdge = YES;
     
-    CGFloat sw = self.superview.bounds.size.width;
+    CGRect bounds = self.superview.bounds;
+    CGRect safeFrame = VLDockSafeFrame(self.superview);
     
     // 吸入边缘（只露出约1/3）
     CGFloat targetX;
-    if (self.center.x < sw / 2) {
-        targetX = 8; // 左边露出一点
+    if (self.center.x < CGRectGetMidX(safeFrame)) {
+        targetX = CGRectGetMinX(safeFrame) > CGRectGetMinX(bounds)
+            ? CGRectGetMinX(safeFrame) + 22 : 8;
     } else {
-        targetX = sw - 8; // 右边露出一点
+        targetX = CGRectGetMaxX(safeFrame) < CGRectGetMaxX(bounds)
+            ? CGRectGetMaxX(safeFrame) - 22 : CGRectGetMaxX(bounds) - 8;
     }
     
     [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:0.8 initialSpringVelocity:0.3 options:0 animations:^{
@@ -313,20 +322,20 @@ static NSLock *g_slotLock = nil;
 - (void)showAtPosition:(CGPoint)position inView:(UIView *)parentView {
     if (!parentView) return;
     
-    CGFloat sw = parentView.bounds.size.width;
-    CGFloat sh = parentView.bounds.size.height;
+    CGRect safeFrame = VLDockSafeFrame(parentView);
     CGFloat safeTop = [VLDockBadge safeTopMargin];
     
     // 决定显示在左边还是右边
-    CGFloat badgeX = (position.x < sw / 2) ? 22 : sw - 22;
+    CGFloat badgeX = (position.x < CGRectGetMidX(safeFrame))
+        ? CGRectGetMinX(safeFrame) + 22 : CGRectGetMaxX(safeFrame) - 22;
     
     // Y坐标：避开灵动岛
     CGFloat badgeY = position.y;
     if (badgeY < safeTop + 22) {
         badgeY = safeTop + 22;
     }
-    if (badgeY > sh - 60) {
-        badgeY = sh - 60;
+    if (badgeY > CGRectGetMaxY(safeFrame) - 22) {
+        badgeY = CGRectGetMaxY(safeFrame) - 22;
     }
     
     self.center = CGPointMake(badgeX, badgeY);
@@ -366,9 +375,9 @@ static NSLock *g_slotLock = nil;
         return;
     }
     
-    CGFloat sw = parentView.bounds.size.width;
-    CGFloat badgeX = sw - 22; // 固定在右边
-    CGFloat badgeY = [VLDockBadge yPositionForSlot:_slotIndex];
+    CGRect safeFrame = VLDockSafeFrame(parentView);
+    CGFloat badgeX = CGRectGetMaxX(safeFrame) - 22;
+    CGFloat badgeY = MIN([VLDockBadge yPositionForSlot:_slotIndex], CGRectGetMaxY(safeFrame) - 22);
     
     self.center = CGPointMake(badgeX, badgeY);
     _lastPosition = self.center;

@@ -75,7 +75,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
 
     UIScrollView *subTabBar = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, w, 28)];
     subTabBar.showsHorizontalScrollIndicator = NO;
-    subTabBar.bounces = YES;
+    subTabBar.bounces = NO;
     UIView *subSep = [[UIView alloc] initWithFrame:CGRectMake(pad, 27, w - pad * 2, 1)];
     subSep.backgroundColor = [[UIColor cyanColor] colorWithAlphaComponent:0.1];
     [subTabBar addSubview:subSep];
@@ -116,6 +116,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
     subTabBar.contentSize = CGSizeMake(sx + pad, 28);
 
     self.tbTable = [[UITableView alloc] initWithFrame:CGRectMake(pad, 32, w - pad * 2, bodyH - 90) style:UITableViewStylePlain];
+    VLLockVerticalScrollView(self.tbTable);
     self.tbTable.backgroundColor = [UIColor clearColor];
     self.tbTable.delegate = self;
     self.tbTable.dataSource = self;
@@ -313,6 +314,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
     [self.pageToolbox addSubview:self.watchFusionView];
 
     self.watchSlotTable = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    VLLockVerticalScrollView(self.watchSlotTable);
     self.watchSlotTable.backgroundColor = [UIColor clearColor];
     self.watchSlotTable.delegate = self; self.watchSlotTable.dataSource = self;
     self.watchSlotTable.separatorStyle = UITableViewCellSeparatorStyleNone;
@@ -323,6 +325,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
     [self.watchFusionView addSubview:self.watchSlotTable];
 
     self.watchHitTable = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    VLLockVerticalScrollView(self.watchHitTable);
     self.watchHitTable.backgroundColor = [UIColor clearColor];
     self.watchHitTable.delegate = self; self.watchHitTable.dataSource = self;
     self.watchHitTable.separatorStyle = UITableViewCellSeparatorStyleNone;
@@ -412,6 +415,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
 
     if (!self.watchInspectTable) {
         self.watchInspectTable = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+        VLLockVerticalScrollView(self.watchInspectTable);
         self.watchInspectTable.backgroundColor = [UIColor clearColor];
         self.watchInspectTable.delegate = self; self.watchInspectTable.dataSource = self;
         self.watchInspectTable.separatorStyle = UITableViewCellSeparatorStyleNone;
@@ -795,6 +799,7 @@ static NSAttributedString *VLToolboxBrowserAddressText(uint64_t address, uint64_
     y += 28;
 
     self.browserTable = [[UITableView alloc] initWithFrame:CGRectMake(0, y, totalW, h - y) style:UITableViewStylePlain];
+    VLLockVerticalScrollView(self.browserTable);
     self.browserTable.backgroundColor = [UIColor clearColor];
     self.browserTable.delegate = self; self.browserTable.dataSource = self;
     self.browserTable.separatorStyle = UITableViewCellSeparatorStyleNone;

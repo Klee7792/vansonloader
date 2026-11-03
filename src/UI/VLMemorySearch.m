@@ -10,6 +10,7 @@
 #import "VLMemoryBrowser.h"
 #import "VLMemResults.h"
 #import "VLDockBadge.h"
+#import "VLLayout.h"
 #import "VLPanel.h"
 #import "../Utils/VLIconManager.h"
 #import "../Engine/VLMemEngine.h"
@@ -169,6 +170,8 @@ static VLMemorySearchVC *g_memSearchVC = nil;
     VLMemorySearchVC *vc = [self shared];
     
     if (vc.view.superview) {
+        vc.view.frame = window.bounds;
+        vc.containerView.center = VLCenterOfRect(VLSafeBoundsForView(vc.view));
         // 已经显示，只需要显示出来并重置焦点
         vc.view.hidden = NO;
         if ([vc.view isKindOfClass:[VLMemSearchContainerView class]]) {
@@ -195,6 +198,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
     vc.view.frame = window.bounds;
     vc.view.alpha = 0;
     [window addSubview:vc.view];
+    vc.containerView.center = VLCenterOfRect(VLSafeBoundsForView(vc.view));
     
     [UIView animateWithDuration:0.25 animations:^{
         vc.view.alpha = 1;
@@ -256,9 +260,7 @@ static VLMemorySearchVC *g_memSearchVC = nil;
         self.view.hidden = YES;
         // 重置面板位置到屏幕中心
         if (self->_containerView) {
-            CGFloat sw = self.view.bounds.size.width;
-            CGFloat sh = self.view.bounds.size.height;
-            self->_containerView.center = CGPointMake(sw / 2, sh / 2);
+            self->_containerView.center = VLCenterOfRect(VLSafeBoundsForView(self.view));
         }
         // 通知开关同步
         [[NSNotificationCenter defaultCenter] postNotificationName:@"VLWindowDidCloseNotification"
@@ -333,7 +335,9 @@ static VLMemorySearchVC *g_memSearchVC = nil;
 
 // 使用自定义视图来处理触摸穿透问题
 - (void)loadView {
-    VLMemSearchContainerView *customView = [[VLMemSearchContainerView alloc] initWithFrame:[UIScreen mainScreen].bounds];
+    UIWindow *window = GetSafeWindow();
+    CGRect frame = window ? window.bounds : [UIScreen mainScreen].bounds;
+    VLMemSearchContainerView *customView = [[VLMemSearchContainerView alloc] initWithFrame:frame];
     self.view = customView;
 }
 
@@ -373,19 +377,23 @@ static VLMemorySearchVC *g_memSearchVC = nil;
 
 
 - (void)setupUI {
-    CGFloat sw = self.view.bounds.size.width;
-    CGFloat sh = self.view.bounds.size.height;
+    CGRect safeFrame = VLSafeBoundsForView(self.view);
+    UIWindow *window = self.view.window ?: GetSafeWindow();
+    if (window && UIEdgeInsetsEqualToEdgeInsets(VLSafeAreaInsetsForView(self.view), UIEdgeInsetsZero)) {
+        safeFrame = UIEdgeInsetsInsetRect(self.view.bounds, window.safeAreaInsets);
+    }
     
     CGFloat margin = 8;
     
     // 固定尺寸：内存调试窗口不再显示结果列表
     // 标题26 + 模式28 + 类型26 + 类型2+搜索28 + 输入框36 + 工具栏34 + console40 + 底部边距8 = 226
-    CGFloat totalW = MIN(sw * 0.94, 380);
+    CGFloat totalW = MIN(CGRectGetWidth(safeFrame) * 0.94, 380);
     CGFloat totalH = 230;
     CGFloat ctrlW = totalW - margin * 2;
     
     // 主容器
-    _containerView = [[UIView alloc] initWithFrame:CGRectMake((sw - totalW) / 2, (sh - totalH) / 2, totalW, totalH)];
+    _containerView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, totalW, totalH)];
+    _containerView.center = VLCenterOfRect(safeFrame);
     _containerView.backgroundColor = [UIColor colorWithRed:0.06 green:0.06 blue:0.08 alpha:0.98];
     _containerView.layer.cornerRadius = 14;
     _containerView.layer.borderWidth = 1.5;
@@ -1597,10 +1605,11 @@ static NSTimer *g_lockTimer = nil;
     
     CGFloat halfW = self.contentView.frame.size.width / 2;
     CGFloat halfH = self.contentView.frame.size.height / 2;
-    CGFloat safeTop = [VLDockBadge safeTopMargin];
-    
-    newCenter.x = MAX(halfW - 50, MIN(self.bounds.size.width - halfW + 50, newCenter.x));
-    newCenter.y = MAX(safeTop + halfH, MIN(self.bounds.size.height - halfH + 30, newCenter.y));
+    CGRect safeFrame = VLSafeBoundsForView(self);
+    newCenter.x = MAX(CGRectGetMinX(safeFrame) + halfW,
+                      MIN(CGRectGetMaxX(safeFrame) - halfW, newCenter.x));
+    newCenter.y = MAX(CGRectGetMinY(safeFrame) + halfH,
+                      MIN(CGRectGetMaxY(safeFrame) - halfH, newCenter.y));
     
     self.contentView.center = newCenter;
 }

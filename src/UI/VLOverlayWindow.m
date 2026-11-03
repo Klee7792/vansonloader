@@ -5,54 +5,32 @@
 
 #import "VLOverlayWindow.h"
 
-#pragma mark - VLOverlayViewController (不干扰屏幕方向)
+#pragma mark - VLOverlayViewController
 
 @interface VLOverlayViewController : UIViewController
 @end
 
 @implementation VLOverlayViewController
 
-static NSArray<UIWindow *> *VLSceneAwareWindows(void) {
-    NSMutableArray<UIWindow *> *windows = [NSMutableArray array];
-    if (@available(iOS 13.0, *)) {
-        for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
-            if (![scene isKindOfClass:[UIWindowScene class]]) continue;
-            if (scene.activationState != UISceneActivationStateForegroundActive &&
-                scene.activationState != UISceneActivationStateForegroundInactive) continue;
-            UIWindowScene *windowScene = (UIWindowScene *)scene;
-            [windows addObjectsFromArray:windowScene.windows];
-        }
-    }
-    [windows addObjectsFromArray:[UIApplication sharedApplication].windows];
-    return windows;
-}
-
-static UIWindow *VLAppWindowExcluding(UIWindow *excludedWindow) {
-    UIWindow *fallbackWindow = nil;
-    for (UIWindow *w in VLSceneAwareWindows()) {
-        if (w == excludedWindow || !w.rootViewController) continue;
-        if (!fallbackWindow) fallbackWindow = w;
-        if (w.isKeyWindow) return w;
-    }
-    return fallbackWindow;
-}
-
-// 不干扰应用的方向设置，跟随应用本身的方向
 - (BOOL)shouldAutorotate {
-    UIViewController *appRootVC = VLAppWindowExcluding(self.view.window).rootViewController;
-    return appRootVC ? [appRootVC shouldAutorotate] : YES;
+    return YES;
 }
 
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
-    // 跟随应用的方向设置
-    UIViewController *appRootVC = VLAppWindowExcluding(self.view.window).rootViewController;
-    return appRootVC ? [appRootVC supportedInterfaceOrientations] : UIInterfaceOrientationMaskAll;
+    UIInterfaceOrientation orientation = self.view.window.windowScene.interfaceOrientation;
+    if (UIInterfaceOrientationIsLandscape(orientation)) {
+        return UIInterfaceOrientationMaskLandscape;
+    }
+    if (UIInterfaceOrientationIsPortrait(orientation)) {
+        return UIInterfaceOrientationMaskPortrait;
+    }
+    return UIInterfaceOrientationMaskAll;
 }
 
 - (UIInterfaceOrientation)preferredInterfaceOrientationForPresentation {
-    UIViewController *appRootVC = VLAppWindowExcluding(self.view.window).rootViewController;
-    if (appRootVC && [appRootVC respondsToSelector:@selector(preferredInterfaceOrientationForPresentation)]) {
-        return [appRootVC preferredInterfaceOrientationForPresentation];
+    UIInterfaceOrientation orientation = self.view.window.windowScene.interfaceOrientation;
+    if (orientation != UIInterfaceOrientationUnknown) {
+        return orientation;
     }
     return UIInterfaceOrientationPortrait;
 }
@@ -65,19 +43,31 @@ static UIWindow *VLAppWindowExcluding(UIWindow *excludedWindow) {
 
 static UIWindowScene *VLActiveWindowScene(void) {
     if (@available(iOS 13.0, *)) {
-        UIWindowScene *fallbackScene = nil;
+        UIWindowScene *bestScene = nil;
+        NSInteger bestScore = NSIntegerMin;
+        for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
+            if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+            if ([scene.session.persistentIdentifier isEqualToString:@"com.apple.springboard.bringup"]) {
+                return (UIWindowScene *)scene;
+            }
+        }
         for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
             if (![scene isKindOfClass:[UIWindowScene class]]) continue;
             UIWindowScene *windowScene = (UIWindowScene *)scene;
-            if (!fallbackScene && scene.activationState == UISceneActivationStateForegroundInactive) {
-                fallbackScene = windowScene;
+            NSInteger score = 0;
+            if ([scene.session.role isEqualToString:UIWindowSceneSessionRoleApplication]) score += 1000;
+            if (scene.activationState == UISceneActivationStateForegroundActive) score += 400;
+            if (scene.activationState == UISceneActivationStateForegroundInactive) score += 200;
+            for (UIWindow *candidate in windowScene.windows) {
+                if (candidate.isKeyWindow) score += 300;
+                if (!candidate.hidden && candidate.rootViewController) score += 10;
             }
-            if (!fallbackScene) fallbackScene = windowScene;
-            if (scene.activationState == UISceneActivationStateForegroundActive) {
-                return windowScene;
+            if (!bestScene || score > bestScore) {
+                bestScene = windowScene;
+                bestScore = score;
             }
         }
-        return fallbackScene;
+        return bestScene;
     }
     return nil;
 }
@@ -112,7 +102,18 @@ static UIWindowScene *VLActiveWindowScene(void) {
             }
         }
         if (scene) {
-            targetFrame = scene.coordinateSpace.bounds;
+            UIWindow *referenceWindow = nil;
+            for (UIWindow *candidate in scene.windows) {
+                if (candidate == self || candidate.hidden || !candidate.rootViewController) continue;
+                if ([NSStringFromClass(candidate.class) isEqualToString:@"SBHomeScreenWindow"]) {
+                    referenceWindow = candidate;
+                    break;
+                }
+                if (!referenceWindow && candidate.isKeyWindow) {
+                    referenceWindow = candidate;
+                }
+            }
+            targetFrame = referenceWindow ? referenceWindow.bounds : scene.coordinateSpace.bounds;
         }
     }
     if (!CGRectIsEmpty(targetFrame)) {
@@ -120,7 +121,6 @@ static UIWindowScene *VLActiveWindowScene(void) {
     }
     self.rootViewController.view.frame = self.bounds;
     self.rootViewController.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    self.hidden = NO;
     self.alpha = 1.0;
 }
 
@@ -144,7 +144,6 @@ static UIWindowScene *VLActiveWindowScene(void) {
     self.rootViewController = vc;
     [self attachActiveSceneIfNeeded];
 
-    // 显示窗口
     self.hidden = NO;
 
     // 监听其他窗口变化，保持在最顶层
@@ -155,13 +154,8 @@ static UIWindowScene *VLActiveWindowScene(void) {
 }
 
 - (void)windowDidBecomeVisible:(NSNotification *)notification {
-    // 当有新窗口出现时，确保我们的窗口在最顶层
-    UIWindow *newWindow = notification.object;
-    if (newWindow != self && newWindow.windowLevel >= self.windowLevel) {
-        // 提升我们的层级
-        self.windowLevel = newWindow.windowLevel + 1;
-    }
     [self attachActiveSceneIfNeeded];
+    self.windowLevel = UIWindowLevelAlert + 100;
     self.hidden = NO;
 }
 
@@ -169,19 +163,7 @@ static UIWindowScene *VLActiveWindowScene(void) {
     VLOverlayWindow *overlay = [self shared];
     [overlay attachActiveSceneIfNeeded];
 
-    // 找到当前最高层级的窗口
-    CGFloat maxLevel = UIWindowLevelAlert + 100;
-    for (UIWindow *w in VLSceneAwareWindows()) {
-        if (w != overlay && !w.hidden && w.alpha > 0.01 && w.windowLevel > maxLevel) {
-            maxLevel = w.windowLevel;
-        }
-    }
-
-    // 确保我们在最顶层
-    if (overlay.windowLevel <= maxLevel) {
-        overlay.windowLevel = maxLevel + 1;
-    }
-
+    overlay.windowLevel = UIWindowLevelAlert + 100;
     overlay.hidden = NO;
 }
 

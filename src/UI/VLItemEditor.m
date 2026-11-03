@@ -4,6 +4,7 @@
  */
 
 #import "VLItemEditor.h"
+#import "VLLayout.h"
 #import "../Engine/VLModParser.h"
 #import "../Utils/VLLocalization.h"
 
@@ -63,6 +64,7 @@ void showToast(NSString *msg);
   self.tableView = [[UITableView alloc]
       initWithFrame:CGRectMake(0, tableTop, self.view.frame.size.width, self.view.frame.size.height - tableTop)
               style:UITableViewStyleGrouped];
+  VLLockVerticalScrollView(self.tableView);
   self.tableView.backgroundColor = [UIColor clearColor];
   self.tableView.delegate = self;
   self.tableView.dataSource = self;

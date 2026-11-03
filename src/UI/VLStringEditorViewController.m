@@ -1,4 +1,5 @@
 #import "VLStringEditorViewController.h"
+#import "VLLayout.h"
 #import "../Utils/VLLocalization.h"
 #define STRING_TEXT(key) VL(key)
 
@@ -75,6 +76,7 @@
   toolsHeight.active = YES;
 
   self.contextTable = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+  VLLockVerticalScrollView(self.contextTable);
   self.contextTable.dataSource = self;
   self.contextTable.delegate = self;
   self.contextTable.rowHeight = 56;

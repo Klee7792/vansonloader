@@ -5,6 +5,7 @@
 #import "VLWatchOverlay.h"
 #import "VLDockBadge.h"
 #import "VLPanelSizeHelper.h"
+#import "VLLayout.h"
 #import "../Engine/VLDebugEngine.h"
 #import "../Engine/VLModEngine.h"
 #import "../Utils/VLLocalization.h"
@@ -127,9 +128,11 @@ extern BOOL g_touchPassthroughMode;
     CGPoint nc = CGPointMake(_contentStart.x + dx, _contentStart.y + dy);
     CGFloat hw = _contentView.frame.size.width / 2;
     CGFloat hh = _contentView.frame.size.height / 2;
-    CGFloat st = [VLDockBadge safeTopMargin];
-    nc.x = MAX(hw - 50, MIN(self.bounds.size.width - hw + 50, nc.x));
-    nc.y = MAX(st + hh, MIN(self.bounds.size.height - hh + 30, nc.y));
+    CGRect safeFrame = VLSafeBoundsForView(self);
+    nc.x = MAX(CGRectGetMinX(safeFrame) + hw,
+               MIN(CGRectGetMaxX(safeFrame) - hw, nc.x));
+    nc.y = MAX(CGRectGetMinY(safeFrame) + hh,
+               MIN(CGRectGetMaxY(safeFrame) - hh, nc.y));
     _contentView.center = nc;
 }
 
@@ -209,6 +212,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     _containerView.alpha = 0;
     
     if (!_containerView.superview) [window addSubview:_containerView];
+    _panelView.center = VLCenterOfRect(VLSafeBoundsForView(_containerView));
     [window bringSubviewToFront:_containerView];
     
     [self reloadData];
@@ -240,9 +244,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     } completion:^(BOOL f) {
         self->_containerView.hidden = YES;
         self->_panelView.transform = CGAffineTransformIdentity;
-        CGFloat sw = self->_containerView.bounds.size.width;
-        CGFloat sh = self->_containerView.bounds.size.height;
-        self->_panelView.center = CGPointMake(sw / 2, sh / 2);
+        self->_panelView.center = VLCenterOfRect(VLSafeBoundsForView(self->_containerView));
         [[NSNotificationCenter defaultCenter] postNotificationName:@"VLWindowDidCloseNotification"
                                                             object:nil
                                                           userInfo:@{@"tag": @1005}];
@@ -254,14 +256,17 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
 }
 
 - (void)setupUI {
-    CGRect sb = [UIScreen mainScreen].bounds;
+    UIWindow *window = GetSafeWindow();
+    CGRect sb = window ? window.bounds : [UIScreen mainScreen].bounds;
+    CGRect safeFrame = window ? VLSafeBoundsForView(window) : sb;
     _containerView = [[VLWatchContainerView alloc] initWithFrame:sb];
     _containerView.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.4];
     
-    CGFloat sw = sb.size.width, sh = sb.size.height;
-    CGFloat w = MIN(sw * 0.9, 360), h = MIN(sh * 0.6, 440);
+    CGFloat w = MIN(CGRectGetWidth(safeFrame) * 0.9, 360);
+    CGFloat h = MIN(CGRectGetHeight(safeFrame) * 0.6, 440);
     
-    _panelView = [[UIView alloc] initWithFrame:CGRectMake((sw-w)/2, (sh-h)/2, w, h)];
+    _panelView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
+    _panelView.center = VLCenterOfRect(safeFrame);
     _panelView.backgroundColor = [UIColor colorWithRed:0.06 green:0.06 blue:0.08 alpha:0.96];
     _panelView.layer.cornerRadius = 14;
     _panelView.layer.borderWidth = 1.5;
@@ -316,6 +321,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     CGFloat listH = h - listTop - 52;
     _tableView = [[UITableView alloc] initWithFrame:CGRectMake(6, listTop, w - 12, listH)
                                               style:UITableViewStylePlain];
+    VLLockVerticalScrollView(_tableView);
     _tableView.backgroundColor = [UIColor clearColor];
     _tableView.delegate = self;
     _tableView.dataSource = self;
@@ -602,14 +608,17 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
                                                                         moduleName:hit.imageName];
 
     // Full-screen overlay
-    CGRect sb = [UIScreen mainScreen].bounds;
+    UIWindow *hostWindow = GetSafeWindow();
+    CGRect sb = hostWindow ? hostWindow.bounds : [UIScreen mainScreen].bounds;
+    CGRect safeFrame = hostWindow ? VLSafeBoundsForView(hostWindow) : sb;
     UIView *overlay = [[UIView alloc] initWithFrame:sb];
     overlay.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.6];
     overlay.tag = 9900;
 
-    CGFloat sw = sb.size.width, sh = sb.size.height;
-    CGFloat pw = MIN(sw * 0.95, 380), ph = MIN(sh * 0.85, 640);
-    UIView *panel = [[UIView alloc] initWithFrame:CGRectMake((sw-pw)/2, (sh-ph)/2, pw, ph)];
+    CGFloat pw = MIN(CGRectGetWidth(safeFrame) * 0.95, 380);
+    CGFloat ph = MIN(CGRectGetHeight(safeFrame) * 0.85, 640);
+    UIView *panel = [[UIView alloc] initWithFrame:CGRectMake(0, 0, pw, ph)];
+    panel.center = VLCenterOfRect(safeFrame);
     panel.backgroundColor = bgColor;
     panel.layer.cornerRadius = 14;
     panel.layer.borderWidth = 1.5;
@@ -657,6 +666,7 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     // Disassembly table
     UITableView *dasmTable = [[UITableView alloc] initWithFrame:CGRectMake(4, tableTop, pw - 8, tableH)
                                                           style:UITableViewStylePlain];
+    VLLockVerticalScrollView(dasmTable);
     dasmTable.backgroundColor = [UIColor clearColor];
     dasmTable.separatorStyle = UITableViewCellSeparatorStyleNone;
     dasmTable.rowHeight = 28;
@@ -936,7 +946,15 @@ static VLWatchOverlayImpl *g_watchOverlay = nil;
     if (!startVal) return;
     CGPoint startCenter = [startVal CGPointValue];
 
-    panel.center = CGPointMake(startCenter.x + translation.x, startCenter.y + translation.y);
+    CGPoint newCenter = CGPointMake(startCenter.x + translation.x, startCenter.y + translation.y);
+    CGRect safeFrame = VLSafeBoundsForView(overlay);
+    CGFloat halfW = panel.frame.size.width / 2;
+    CGFloat halfH = panel.frame.size.height / 2;
+    newCenter.x = MAX(CGRectGetMinX(safeFrame) + halfW,
+                      MIN(CGRectGetMaxX(safeFrame) - halfW, newCenter.x));
+    newCenter.y = MAX(CGRectGetMinY(safeFrame) + halfH,
+                      MIN(CGRectGetMaxY(safeFrame) - halfH, newCenter.y));
+    panel.center = newCenter;
 
     if (gesture.state == UIGestureRecognizerStateEnded ||
         gesture.state == UIGestureRecognizerStateCancelled) {
