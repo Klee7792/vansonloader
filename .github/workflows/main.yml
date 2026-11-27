@@ -1,0 +1,41 @@
+name: Build dylib and deb
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - portrait-layout
+      - '4.x'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Theos package
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Theos and iOS SDK
+        uses: Randomblock1/theos-action@v1
+        with:
+          theos-dir: ${{ github.workspace }}/theos
+
+      - name: Build dylib and deb
+        run: make clean package FINALPACKAGE=1 DEBUG=0
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vansonloader-${{ github.ref_name }}
+          path: |
+            packages/*.deb
+            .theos/obj/*.dylib
+          if-no-files-found: error
+          retention-days: 14

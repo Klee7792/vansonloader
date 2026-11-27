@@ -11,11 +11,7 @@ static CGRect VLPanelSafeFrame(VPanelImpl *panel) {
 }
 
 static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
-    CGFloat safeW = CGRectGetWidth(safeFrame);
-    CGFloat safeH = CGRectGetHeight(safeFrame);
-    CGFloat longSide = MAX(safeW, safeH);
-    CGFloat shortSide = MIN(safeW, safeH);
-    return CGSizeMake(MIN(longSide * 0.94, 560), shortSide * 0.85);
+    return VLPanelPreferredSizeForSafeFrame(safeFrame);
 }
 
 @implementation VPanelImpl (Nav)
@@ -63,11 +59,14 @@ static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
     x += 28;
 
     UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(x, 0, 100, navH)];
+    title.tag = 8801;
     title.text = @"VansonLoader";
     title.textColor = VLAccentColor();
     title.font = [UIFont fontWithName:@"Menlo-Bold" size:13];
+    // 竖屏宽度有限，隐藏标题把空间留给 Tab
+    title.hidden = VLIsPortraitLayoutForBounds(self.bounds);
     [self.navBar addSubview:title];
-    x += 102;
+    if (!title.hidden) x += 102;
 
     UIView *navSep = [[UIView alloc] initWithFrame:CGRectMake(x, 12, 1, 20)];
     navSep.backgroundColor = VLStrokeColor();
@@ -267,6 +266,15 @@ static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     if (self.hidden || self.alpha < 0.01) return nil;
 
+    // 悬浮球区域永远交给悬浮球处理：聚焦时面板会接管面板外的点击（用于失焦变暗），
+    // 这会导致点击小球只让面板变半透明而不触发 toggle。
+    for (UIView *v in self.window.subviews) {
+        if ([v isKindOfClass:[VLFloatingButton class]] && !v.hidden && v.alpha > 0.01) {
+            CGRect ballFrame = [self convertRect:v.bounds fromView:v];
+            if (CGRectContainsPoint(ballFrame, point)) return nil;
+        }
+    }
+
     if (CGRectContainsPoint(self.bgView.frame, point)) {
         if (self.isFocused) {
             CGPoint bgPoint = [self convertPoint:point toView:self.bgView];
@@ -337,21 +345,17 @@ static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
 #pragma mark - Show/Hide
 
 - (void)showWithAnimation {
+    // 立即标记可见，抵消尚未完成的 hide 动画的 completion
+    self.vlVisible = YES;
     if (self.superview) self.frame = self.superview.bounds;
     self.dimView.frame = self.bounds;
     CGRect safeFrame = VLPanelSafeFrame(self);
-    CGFloat safeW = CGRectGetWidth(safeFrame);
-    CGFloat safeH = CGRectGetHeight(safeFrame);
     CGSize panelSize = VLPanelSizeForSafeFrame(safeFrame);
     CGFloat newW = panelSize.width;
     CGFloat newH = panelSize.height;
 
-    if (safeW < safeH) {
-        self.portraitBaseScale = (safeW * 0.94) / newW;
-        if (self.portraitBaseScale > 1.0) self.portraitBaseScale = 1.0;
-    } else {
-        self.portraitBaseScale = 1.0;
-    }
+    // 竖屏为原生布局，不缩小面板
+    self.portraitBaseScale = 1.0;
 
     self.bgView.transform = CGAffineTransformIdentity;
     CGFloat oldW = self.bgView.frame.size.width;
@@ -396,12 +400,20 @@ static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
 }
 
 - (void)hideWithAnimation {
+    // 立即标记隐藏；焦点状态一并复位，避免下次 show 仍是半透明
+    self.vlVisible = NO;
+    self.isFocused = NO;
     [UIView animateWithDuration:0.2 animations:^{
         self.bgView.alpha = 0;
         self.dimView.alpha = 0;
     } completion:^(BOOL finished) {
-        self.hidden = YES;
-        self.bgView.center = VLCenterOfRect(VLPanelSafeFrame(self));
+        // 期间如果又点了小球（show），以最新状态为准，不能把面板重新藏起来
+        if (!self.vlVisible) {
+            self.hidden = YES;
+            self.bgView.alpha = 1.0;
+            self.dimView.alpha = 0;
+            self.bgView.center = VLCenterOfRect(VLPanelSafeFrame(self));
+        }
     }];
 }
 
@@ -417,18 +429,12 @@ static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
     if (self.superview) self.frame = self.superview.bounds;
     self.dimView.frame = self.bounds;
     CGRect safeFrame = VLPanelSafeFrame(self);
-    CGFloat safeW = CGRectGetWidth(safeFrame);
-    CGFloat safeH = CGRectGetHeight(safeFrame);
     CGSize panelSize = VLPanelSizeForSafeFrame(safeFrame);
     CGFloat newW = panelSize.width;
     CGFloat newH = panelSize.height;
 
-    if (safeW < safeH) {
-        self.portraitBaseScale = (safeW * 0.94) / newW;
-        if (self.portraitBaseScale > 1.0) self.portraitBaseScale = 1.0;
-    } else {
-        self.portraitBaseScale = 1.0;
-    }
+    // 竖屏为原生布局，不缩小面板
+    self.portraitBaseScale = 1.0;
 
     self.bgView.transform = CGAffineTransformIdentity;
     CGFloat oldW = self.bgView.frame.size.width;

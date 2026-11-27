@@ -68,6 +68,25 @@ static inline CGPoint VLCenterOfRect(CGRect rect) {
     return CGPointMake(CGRectGetMidX(rect), CGRectGetMidY(rect));
 }
 
+/// 竖屏（含折叠机内屏）判定：窄边为宽、长边为高
+static inline BOOL VLIsPortraitLayoutForBounds(CGRect bounds) {
+    return CGRectGetWidth(bounds) < CGRectGetHeight(bounds);
+}
+
+/// 面板在给定安全区中的目标尺寸。
+/// 竖屏：接近满宽的卡片，内容按上下布局，不做整体缩放；
+/// 横屏：保持原有最长边 94% / 最大 560 的横屏卡片。
+static inline CGSize VLPanelPreferredSizeForSafeFrame(CGRect safeFrame) {
+    CGFloat safeW = CGRectGetWidth(safeFrame);
+    CGFloat safeH = CGRectGetHeight(safeFrame);
+    if (VLIsPortraitLayoutForBounds(safeFrame)) {
+        return CGSizeMake(MAX(240.0, safeW - 12.0), MAX(320.0, safeH - 12.0));
+    }
+    CGFloat longSide = MAX(safeW, safeH);
+    CGFloat shortSide = MIN(safeW, safeH);
+    return CGSizeMake(MIN(longSide * 0.94, 560.0), shortSide * 0.85);
+}
+
 static inline void VLLockVerticalScrollView(UIScrollView *scrollView) {
     if (!scrollView) return;
     scrollView.showsHorizontalScrollIndicator = NO;

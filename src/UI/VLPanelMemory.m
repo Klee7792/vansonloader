@@ -62,8 +62,11 @@ static void VLPanelCaptureTimeline(NSString *title, NSString *detail, VMemDataTy
 
     CGFloat pad = 8;
     CGFloat colGap = 8;
-    CGFloat leftW = (w - pad * 2 - colGap) * 0.45;
-    CGFloat rightW = (w - pad * 2 - colGap - leftW);
+    // 竖屏改为上下布局：搜索控件铺满宽度，结果区放到下方
+    BOOL portrait = VLIsPortraitLayoutForBounds(self.bounds);
+    CGFloat contentW = w - pad * 2;
+    CGFloat leftW = portrait ? contentW : (contentW - colGap) * 0.45;
+    CGFloat rightW = portrait ? contentW : (contentW - colGap - leftW);
     CGFloat y = 0;
 
     // ═══ 搜索控件 ═══
@@ -189,10 +192,10 @@ static void VLPanelCaptureTimeline(NSString *title, NSString *detail, VMemDataTy
     [self syncMemoryTypeSegmentsFromGlobalType];
     CGFloat leftEndY = y + 110;
 
-    // ═══ 搜索结果 (右栏) ═══
-    CGFloat rightX = pad + leftW + colGap;
-    CGFloat resultTop = 0;
-    CGFloat resultH = bodyH - pad;
+    // ═══ 搜索结果（横屏右栏 / 竖屏下方）═══
+    CGFloat rightX = portrait ? pad : (pad + leftW + colGap);
+    CGFloat resultTop = portrait ? (leftEndY + 6) : 0;
+    CGFloat resultH = portrait ? MAX(260.0, bodyH - resultTop - pad) : (bodyH - pad);
 
     UIView *resultBox = [[UIView alloc] initWithFrame:CGRectMake(rightX, resultTop, rightW, resultH)];
     resultBox.backgroundColor = [[UIColor whiteColor] colorWithAlphaComponent:0.025];
@@ -265,7 +268,7 @@ static void VLPanelCaptureTimeline(NSString *title, NSString *detail, VMemDataTy
     [nextBtn addTarget:self action:@selector(memNextPage) forControlEvents:UIControlEventTouchUpInside];
     [pagerView addSubview:nextBtn];
 
-    CGFloat totalH = MAX(bodyH, leftEndY + pad);
+    CGFloat totalH = portrait ? (resultTop + resultH + pad) : MAX(bodyH, leftEndY + pad);
     self.pageMemory.frame = CGRectMake(0, 0, w, totalH);
 }
 

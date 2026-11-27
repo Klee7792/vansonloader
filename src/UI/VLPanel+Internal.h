@@ -133,6 +133,8 @@ static inline UIColor *VLStrokeColor(void) {
 @property (nonatomic, assign) VLMainTab currentTab;
 @property (nonatomic, assign) NSInteger currentSize;
 @property (nonatomic, assign) CGFloat portraitBaseScale;
+/// 显式可见状态：在 show/hide 调用时立即更新，不依赖 hidden（hidden 在动画结束后才置位）
+@property (nonatomic, assign) BOOL vlVisible;
 
 // 拖动和焦点
 @property (nonatomic, assign) BOOL isFocused;

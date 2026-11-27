@@ -119,19 +119,12 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
 
 - (void)setupPanel {
     CGRect safeFrame = VLSafeBoundsForView(self);
-    CGFloat safeW = CGRectGetWidth(safeFrame);
-    CGFloat safeH = CGRectGetHeight(safeFrame);
-    CGFloat longSide = MAX(safeW, safeH);
-    CGFloat shortSide = MIN(safeW, safeH);
-    CGFloat w = MIN(longSide * 0.94, 560);
-    CGFloat maxH = shortSide * 0.85;
+    CGSize panelSize = VLPanelPreferredSizeForSafeFrame(safeFrame);
+    CGFloat w = panelSize.width;
+    CGFloat maxH = panelSize.height;
 
-    if (safeW < safeH) {
-        _portraitBaseScale = (safeW * 0.94) / w;
-        if (_portraitBaseScale > 1.0) _portraitBaseScale = 1.0;
-    } else {
-        _portraitBaseScale = 1.0;
-    }
+    // 竖屏改用原生上下布局，不再靠整体缩放塞进屏幕
+    _portraitBaseScale = 1.0;
 
     _dimView = [[UIView alloc] initWithFrame:self.bounds];
     _dimView.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.38];
@@ -1131,6 +1124,12 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
     if (!g_panel) return;
     [self attachPanelToCurrentWindowIfNeeded];
     [g_panel.superview bringSubviewToFront:g_panel];
+    // 面板显示后仍保持悬浮球在最上层，否则下一次点球会被面板的 hitTest 吃掉
+    for (UIView *v in g_panel.window.subviews) {
+        if ([v isKindOfClass:[VLFloatingButton class]]) {
+            [g_panel.window bringSubviewToFront:v];
+        }
+    }
     [g_panel showWithAnimation];
 }
 
@@ -1140,7 +1139,9 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
 
 + (void)toggle {
     if (!g_panel) { [self show]; return; }
-    if (g_panel.hidden) [self show]; else [self hide];
+    // 用显式状态判断，不能用 hidden：hide 动画期间 hidden 仍为 NO，
+    // 连点会重复调用 hide 或与 show 动画打架。
+    if (g_panel.vlVisible) [self hide]; else [self show];
 }
 
 + (void)reloadList {
