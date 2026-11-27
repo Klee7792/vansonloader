@@ -31,7 +31,7 @@
 
     // 移除旧括号，避免重复调用叠加
     for (CALayer *sub in [NSArray arrayWithArray:view.layer.sublayers]) {
-        if ([[sub valueForKey:@"vl_cyber_bracket"] boolValue]) [sub removeFromSuperlayer];
+        if ([sub.name isEqualToString:@"vl_cyber_bracket"]) [sub removeFromSuperlayer];
     }
 
     CGRect b = view.bounds;
@@ -60,7 +60,7 @@
         layer.lineWidth = 1.5;
         layer.fillColor = [UIColor clearColor].CGColor;
         layer.lineCap = kCALineCapRound;
-        [layer setValue:@YES forKey:@"vl_cyber_bracket"];
+        layer.name = @"vl_cyber_bracket";
         [view.layer addSublayer:layer];
     }
 }

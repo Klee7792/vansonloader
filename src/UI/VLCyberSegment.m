@@ -4,6 +4,7 @@
 @implementation VLCyberSegment {
     NSMutableArray<UIButton *> *_buttons;
 }
+@synthesize accentColor = _accentColor;
 
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];

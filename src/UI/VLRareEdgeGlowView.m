@@ -3,6 +3,7 @@
 #include <math.h>
 
 @implementation VLRareEdgeGlowView
+@synthesize glowColor = _glowColor;
 
 - (instancetype)initWithFrame:(CGRect)frame {
     return [self initWithFrame:frame color:nil];
