@@ -52,6 +52,14 @@ VansonLoader_FILES = \
 	src/UI/VLDockBadge.m \
 	src/UI/VLFileBrowser.m \
 	src/UI/VLPanelSizeHelper.m \
+	src/UI/VLRareTheme.m \
+	src/UI/VLRareOrbView.m \
+	src/UI/VLRareEdgeGlowView.m \
+	src/UI/VLRareToastPill.m \
+	src/UI/VLCyberSegment.m \
+	src/UI/VLCyberSheet.m \
+	src/UI/VLCyberSheetItem.m \
+	src/UI/VLStudioCard.m \
 	src/Utils/Lang/VLLangManager.cpp \
 	src/Utils/Lang/VLLang_EN.cpp \
 	src/Utils/Lang/VLLang_CN.cpp \
