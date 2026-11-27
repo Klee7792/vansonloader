@@ -19,24 +19,27 @@ static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
 #pragma mark - NavBar
 
 - (void)setupNavBar:(CGFloat)w {
-    CGFloat navH = 44;
+    // 4.x 官方布局：顶栏 (logo/标题/版本/SML/关闭) + 独立 Tab 行
+    CGFloat headerH = 44;
+    CGFloat tabH = 34;
+    CGFloat navH = headerH + tabH;
+    UIColor *accent = [VLRareTheme accentViolet];
+
     self.navBar = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, navH)];
-    self.navBar.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.28];
+    self.navBar.backgroundColor = [VLRareTheme chromeBarColor];
     [self.bgView addSubview:self.navBar];
 
-    UIView *sep = [[UIView alloc] initWithFrame:CGRectMake(0, navH - 1, w, 1)];
-    sep.backgroundColor = VLStrokeColor();
+    UIView *sep = [[UIView alloc] initWithFrame:CGRectMake(0, headerH - 1, w, 1)];
+    sep.backgroundColor = [VLRareTheme hairlineStroke];
     [self.navBar addSubview:sep];
 
-    CGFloat x = 12;
-
     // Logo
-    UIView *logo = [[UIView alloc] initWithFrame:CGRectMake(x, 10, 24, 24)];
+    UIView *logo = [[UIView alloc] initWithFrame:CGRectMake(12, 10, 24, 24)];
     logo.tag = 8800;
-    logo.backgroundColor = [VLAccentColor() colorWithAlphaComponent:0.10];
+    logo.backgroundColor = [accent colorWithAlphaComponent:0.14];
     logo.layer.cornerRadius = 8;
-    logo.layer.borderWidth = 1.5;
-    logo.layer.borderColor = [VLAccentColor() colorWithAlphaComponent:0.38].CGColor;
+    logo.layer.borderWidth = 1;
+    logo.layer.borderColor = [accent colorWithAlphaComponent:0.45].CGColor;
     [self.navBar addSubview:logo];
 
     UIImage *iconImg = IC([[NSUserDefaults standardUserDefaults] stringForKey:@"Vanson_SelectedIcon"] ?: @"floating_button");
@@ -51,53 +54,53 @@ static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
     } else {
         UILabel *vl = [[UILabel alloc] initWithFrame:logo.bounds];
         vl.text = @"V";
-        vl.textColor = VLAccentColor();
-        vl.font = [UIFont fontWithName:@"Menlo-Bold" size:13];
+        vl.textColor = accent;
+        vl.font = [VLRareTheme monoFontOfSize:13 weight:3];
         vl.textAlignment = NSTextAlignmentCenter;
         [logo addSubview:vl];
     }
-    x += 28;
 
-    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(x, 0, 100, navH)];
+    // 标题（竖屏也保留，和官方一致）
+    UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(44, 0, 138, headerH)];
     title.tag = 8801;
-    title.text = @"VansonLoader";
-    title.textColor = VLAccentColor();
-    title.font = [UIFont fontWithName:@"Menlo-Bold" size:13];
-    // 竖屏宽度有限，隐藏标题把空间留给 Tab
-    title.hidden = VLIsPortraitLayoutForBounds(self.bounds);
+    title.text = @"VansonHUD Pro";
+    title.textColor = [VLRareTheme textPrimary];
+    title.font = [VLRareTheme uiFontOfSize:14 weight:3];
     [self.navBar addSubview:title];
-    if (!title.hidden) x += 102;
 
-    UIView *navSep = [[UIView alloc] initWithFrame:CGRectMake(x, 12, 1, 20)];
-    navSep.backgroundColor = VLStrokeColor();
-    [self.navBar addSubview:navSep];
-    x += 6;
+    // 版本徽章
+    UIView *badge = [[UIView alloc] initWithFrame:CGRectMake(186, 13, 46, 18)];
+    badge.layer.cornerRadius = 9;
+    badge.backgroundColor = [accent colorWithAlphaComponent:0.18];
+    [self.navBar addSubview:badge];
+    UILabel *badgeLabel = [[UILabel alloc] initWithFrame:badge.bounds];
+    badgeLabel.text = @"v4.2.2";
+    badgeLabel.textAlignment = NSTextAlignmentCenter;
+    badgeLabel.textColor = accent;
+    badgeLabel.font = [VLRareTheme monoFontOfSize:9 weight:3];
+    [badge addSubview:badgeLabel];
 
-    CGFloat rx = w - 12;
-
-    // 关闭按钮
+    CGFloat rx = w - 10;
     UIButton *closeBtn = [UIButton buttonWithType:UIButtonTypeCustom];
     rx -= 26;
     closeBtn.frame = CGRectMake(rx, 10, 24, 24);
-    [closeBtn setTitle:@"X" forState:UIControlStateNormal];
-    [closeBtn setTitleColor:[VLAccentColor() colorWithAlphaComponent:0.58] forState:UIControlStateNormal];
-    closeBtn.titleLabel.font = [UIFont boldSystemFontOfSize:13];
+    [closeBtn setTitle:@"✕" forState:UIControlStateNormal];
+    [closeBtn setTitleColor:[VLRareTheme textSecondary] forState:UIControlStateNormal];
+    closeBtn.titleLabel.font = [UIFont systemFontOfSize:14];
     closeBtn.layer.cornerRadius = 12;
-    closeBtn.backgroundColor = [VLAccentColor() colorWithAlphaComponent:0.08];
+    closeBtn.backgroundColor = [[VLRareTheme textTertiary] colorWithAlphaComponent:0.16];
     [closeBtn addTarget:self action:@selector(close) forControlEvents:UIControlEventTouchUpInside];
     [self.navBar addSubview:closeBtn];
-    rx -= 5;
 
-    // SML按钮
     NSArray *szTitles = @[@"S", @"M", @"L"];
     NSMutableArray *szBtns = [NSMutableArray array];
     for (NSInteger i = 2; i >= 0; i--) {
-        rx -= 24;
+        rx -= 25;
         UIButton *sb = [UIButton buttonWithType:UIButtonTypeCustom];
         sb.frame = CGRectMake(rx, 12, 22, 20);
         [sb setTitle:szTitles[i] forState:UIControlStateNormal];
-        sb.titleLabel.font = [UIFont fontWithName:@"Menlo-Bold" size:9];
-        sb.layer.cornerRadius = 4;
+        sb.titleLabel.font = [VLRareTheme monoFontOfSize:10 weight:2];
+        sb.layer.cornerRadius = 5;
         sb.layer.borderWidth = 1;
         sb.tag = i;
         [sb addTarget:self action:@selector(onSizeTap:) forControlEvents:UIControlEventTouchUpInside];
@@ -106,36 +109,29 @@ static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
     }
     self.sizeButtons = szBtns;
 
-    // Tab按钮
-    CGFloat tabAreaW = rx - x - 4;
-    UIScrollView *tabScroll = [[UIScrollView alloc] initWithFrame:CGRectMake(x, 0, tabAreaW, navH)];
+    // Tab 行
+    UIScrollView *tabScroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, headerH, w, tabH)];
     tabScroll.showsHorizontalScrollIndicator = NO;
     tabScroll.bounces = NO;
     tabScroll.clipsToBounds = YES;
     [self.navBar addSubview:tabScroll];
 
-    NSArray *tabTitles = @[VL(@"Tab_Mem"), VL(@"Toolbox_Title"), VL(@"Tab_Assist"), VL(@"Tab_About")];
+    NSArray *tabTitles = @[@"内存", @"工具箱", @"VMinions", @"控制"];
     NSMutableArray *tabs = [NSMutableArray array];
-    UIFont *tabFont = [UIFont boldSystemFontOfSize:11];
-    CGFloat tx = 0;
+    UIFont *tabFont = [VLRareTheme uiFontOfSize:12 weight:3];
+    CGFloat tw = w / tabTitles.count;
     for (NSInteger i = 0; i < (NSInteger)tabTitles.count; i++) {
         UIButton *btn = [UIButton buttonWithType:UIButtonTypeCustom];
-        CGFloat tw = [tabTitles[i] sizeWithAttributes:@{NSFontAttributeName: tabFont}].width + 20;
-        btn.frame = CGRectMake(tx, 9, tw, 26);
+        btn.frame = CGRectMake(i * tw + 2, 5, tw - 4, 24);
         [btn setTitle:tabTitles[i] forState:UIControlStateNormal];
         btn.titleLabel.font = tabFont;
-        btn.layer.cornerRadius = 13;
+        btn.layer.cornerRadius = 12;
         btn.tag = i;
         [btn addTarget:self action:@selector(onNavTabTap:) forControlEvents:UIControlEventTouchUpInside];
         [tabScroll addSubview:btn];
         [tabs addObject:btn];
-        tx += tw + 3;
     }
-    tabScroll.contentSize = CGSizeMake(tx, navH);
-    if (tx < tabAreaW) {
-        CGFloat insetX = (tabAreaW - tx) / 2;
-        tabScroll.contentInset = UIEdgeInsetsMake(0, insetX, 0, insetX);
-    }
+    tabScroll.contentSize = CGSizeMake(w, tabH);
     self.navTabButtons = tabs;
 
     [self updateNavTabHighlight];
@@ -147,19 +143,14 @@ static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
 }
 
 - (void)updateNavTabHighlight {
-    UIColor *cyan = VLAccentColor();
+    UIColor *accent = [VLRareTheme accentViolet];
     for (UIButton *btn in self.navTabButtons) {
         BOOL active = (btn.tag == self.currentTab);
-        if (active) {
-            btn.backgroundColor = [cyan colorWithAlphaComponent:0.12];
-            btn.layer.borderWidth = 1;
-            btn.layer.borderColor = [cyan colorWithAlphaComponent:0.3].CGColor;
-            [btn setTitleColor:cyan forState:UIControlStateNormal];
-        } else {
-            btn.backgroundColor = [UIColor clearColor];
-            btn.layer.borderWidth = 0;
-            [btn setTitleColor:[cyan colorWithAlphaComponent:0.4] forState:UIControlStateNormal];
-        }
+        btn.backgroundColor = active ? [accent colorWithAlphaComponent:0.82] : [UIColor clearColor];
+        [btn setTitleColor:active ? [VLRareTheme onAccentTextColor] : [VLRareTheme textSecondary]
+                   forState:UIControlStateNormal];
+        btn.layer.borderWidth = active ? 1 : 0;
+        btn.layer.borderColor = [accent colorWithAlphaComponent:0.45].CGColor;
     }
 }
 
@@ -170,12 +161,12 @@ static CGSize VLPanelSizeForSafeFrame(CGRect safeFrame) {
 }
 
 - (void)updateSizeHighlight {
-    UIColor *cyan = VLAccentColor();
+    UIColor *accent = [VLRareTheme accentViolet];
     for (UIButton *btn in self.sizeButtons) {
         BOOL active = (btn.tag == self.currentSize);
-        btn.layer.borderColor = active ? cyan.CGColor : [cyan colorWithAlphaComponent:0.2].CGColor;
-        [btn setTitleColor:active ? cyan : [cyan colorWithAlphaComponent:0.35] forState:UIControlStateNormal];
-        btn.backgroundColor = active ? [cyan colorWithAlphaComponent:0.1] : [UIColor clearColor];
+        btn.layer.borderColor = active ? accent.CGColor : [[VLRareTheme textTertiary] colorWithAlphaComponent:0.35].CGColor;
+        [btn setTitleColor:active ? accent : [VLRareTheme textSecondary] forState:UIControlStateNormal];
+        btn.backgroundColor = active ? [accent colorWithAlphaComponent:0.16] : [UIColor clearColor];
     }
 }
 

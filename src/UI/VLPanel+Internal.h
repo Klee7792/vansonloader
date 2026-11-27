@@ -22,6 +22,7 @@
 #import "VLFileBrowser.h"
 #import "VLFloatingButton.h"
 #import "VLLayout.h"
+#import "VLRareTheme.h"
 #import <MobileCoreServices/MobileCoreServices.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <AudioToolbox/AudioToolbox.h>
@@ -85,23 +86,40 @@ static const NSInteger kPageSize = 50;
 #define BROWSER_PRELOAD_THRESHOLD 200
 
 static inline UIColor *VLAccentColor(void) {
-    return [UIColor colorWithRed:0.18 green:0.96 blue:0.86 alpha:1.0];
+    // 官方 4.2.2 暗色主色：#A78BFA
+    return [VLRareTheme accentViolet];
 }
 
 static inline UIColor *VLSecondaryAccentColor(void) {
-    return [UIColor colorWithRed:0.56 green:0.38 blue:1.00 alpha:1.0];
+    return [VLRareTheme accentCyan];
 }
 
 static inline UIColor *VLPanelBackgroundColor(void) {
-    return [UIColor colorWithRed:0.040 green:0.043 blue:0.060 alpha:0.97];
+    return [VLRareTheme obsidianPanelColor];
 }
 
 static inline UIColor *VLSurfaceColor(void) {
-    return [UIColor colorWithRed:0.075 green:0.080 blue:0.105 alpha:0.92];
+    return [VLRareTheme obsidianSurfaceColor];
+}
+
+static inline UIColor *VLInputBackgroundColor(void) {
+    return [VLRareTheme inputBackgroundColor];
+}
+
+static inline UIColor *VLTextPrimaryColor(void) {
+    return [VLRareTheme textPrimary];
+}
+
+static inline UIColor *VLTextSecondaryColor(void) {
+    return [VLRareTheme textSecondary];
+}
+
+static inline UIColor *VLTextTertiaryColor(void) {
+    return [VLRareTheme textTertiary];
 }
 
 static inline UIColor *VLStrokeColor(void) {
-    return [VLAccentColor() colorWithAlphaComponent:0.22];
+    return [VLRareTheme hairlineStroke];
 }
 
 
@@ -118,6 +136,10 @@ static inline UIColor *VLStrokeColor(void) {
 // 导航栏
 @property (nonatomic, strong) UIView *navBar;
 @property (nonatomic, strong) NSArray<UIButton *> *navTabButtons;
+
+// 底部状态栏
+@property (nonatomic, strong) UIView *footerBar;
+@property (nonatomic, strong) UIButton *footerUpdateBtn;
 @property (nonatomic, strong) NSArray<UIButton *> *sizeButtons;
 
 // 面板体

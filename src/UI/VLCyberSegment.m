@@ -14,7 +14,7 @@
         self.backgroundColor = [[UIColor blackColor] colorWithAlphaComponent:0.24];
         self.layer.cornerRadius = 7;
         self.layer.borderWidth = 1;
-        self.layer.borderColor = [VLRareTheme sharedTheme].accentCyan.CGColor;
+        self.layer.borderColor = [VLRareTheme accentViolet].CGColor;
         self.clipsToBounds = YES;
     }
     return self;
@@ -30,12 +30,12 @@
 
 - (void)setAccentColor:(UIColor *)accentColor {
     _accentColor = accentColor;
-    self.layer.borderColor = (accentColor ?: [VLRareTheme sharedTheme].accentCyan).CGColor;
+    self.layer.borderColor = (accentColor ?: [VLRareTheme accentViolet]).CGColor;
     [self updateStyles];
 }
 
 - (UIColor *)accentColor {
-    return _accentColor ?: [VLRareTheme sharedTheme].accentCyan;
+    return _accentColor ?: [VLRareTheme accentViolet];
 }
 
 - (void)setItems:(NSArray<NSString *> *)items {
@@ -87,8 +87,8 @@
     UIColor *accent = self.accentColor;
     for (UIButton *btn in _buttons) {
         BOOL active = (btn.tag == _selectedSegmentIndex);
-        btn.backgroundColor = active ? [accent colorWithAlphaComponent:0.18] : [UIColor clearColor];
-        [btn setTitleColor:active ? accent : [accent colorWithAlphaComponent:0.45]
+        btn.backgroundColor = active ? [accent colorWithAlphaComponent:0.85] : [[VLRareTheme inputBackgroundColor] colorWithAlphaComponent:0.55];
+        [btn setTitleColor:active ? [VLRareTheme onAccentTextColor] : [VLRareTheme textSecondary]
                    forState:UIControlStateNormal];
         btn.layer.borderWidth = active ? 1 : 0;
         btn.layer.borderColor = [accent colorWithAlphaComponent:0.4].CGColor;

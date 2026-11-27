@@ -148,12 +148,36 @@ static double VLPanelParseDoubleSetting(NSString *text, double fallback) {
 
     [self setupNavBar:w];
 
-    CGFloat bodyTop = 44;
-    _panelBody = [[UIScrollView alloc] initWithFrame:CGRectMake(0, bodyTop, w, maxH - bodyTop)];
+    // 顶栏 44 + Tab 行 34 + 底栏 28
+    CGFloat bodyTop = 78;
+    CGFloat footerH = 28;
+    _panelBody = [[UIScrollView alloc] initWithFrame:CGRectMake(0, bodyTop, w, maxH - bodyTop - footerH)];
     _panelBody.showsVerticalScrollIndicator = NO;
     _panelBody.bounces = YES;
     VLLockVerticalScrollView(_panelBody);
     [_bgView addSubview:_panelBody];
+
+    // 底部状态栏：官方 4.x 样式
+    _footerBar = [[UIView alloc] initWithFrame:CGRectMake(0, maxH - footerH, w, footerH)];
+    _footerBar.backgroundColor = [VLRareTheme chromeBarColor];
+    UIView *footerSep = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, 1)];
+    footerSep.backgroundColor = [VLRareTheme hairlineStroke];
+    [_footerBar addSubview:footerSep];
+
+    UILabel *footLeft = [[UILabel alloc] initWithFrame:CGRectMake(10, 0, w * 0.55, footerH)];
+    footLeft.text = @"VansonHUD Pro v4.2.2";
+    footLeft.textColor = [VLRareTheme textTertiary];
+    footLeft.font = [VLRareTheme monoFontOfSize:9 weight:2];
+    [_footerBar addSubview:footLeft];
+
+    _footerUpdateBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    _footerUpdateBtn.frame = CGRectMake(w * 0.52, 0, w * 0.48 - 10, footerH);
+    [_footerUpdateBtn setTitle:@"已是最新 · 检查更新" forState:UIControlStateNormal];
+    [_footerUpdateBtn setTitleColor:[VLRareTheme textTertiary] forState:UIControlStateNormal];
+    _footerUpdateBtn.titleLabel.font = [VLRareTheme uiFontOfSize:9 weight:2];
+    _footerUpdateBtn.contentHorizontalAlignment = UIControlContentHorizontalAlignmentRight;
+    [_footerBar addSubview:_footerUpdateBtn];
+    [_bgView addSubview:_footerBar];
 
     [self setupMemoryPage:w];
     [self setupToolboxPage:w];
